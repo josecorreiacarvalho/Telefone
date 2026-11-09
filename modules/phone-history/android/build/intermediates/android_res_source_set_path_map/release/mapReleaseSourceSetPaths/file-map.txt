@@ -1,0 +1,9 @@
+expo.modules.phonehistory.phone-history-pngs-0 D:\Projetos\Telefone\modules\phone-history\android\build\generated\res\pngs\release
+expo.modules.phonehistory.phone-history-updated_navigation_xml-1 D:\Projetos\Telefone\modules\phone-history\android\build\generated\updated_navigation_xml\release
+expo.modules.phonehistory.phone-history-mergeReleaseResources-2 D:\Projetos\Telefone\modules\phone-history\android\build\intermediates\incremental\release\mergeReleaseResources\merged.dir
+expo.modules.phonehistory.phone-history-mergeReleaseResources-3 D:\Projetos\Telefone\modules\phone-history\android\build\intermediates\incremental\release\mergeReleaseResources\stripped.dir
+expo.modules.phonehistory.phone-history-release-4 D:\Projetos\Telefone\modules\phone-history\android\build\intermediates\merged_res\release\mergeReleaseResources
+expo.modules.phonehistory.phone-history-release-5 D:\Projetos\Telefone\modules\phone-history\android\build\intermediates\packaged_res\release\packageReleaseResources
+expo.modules.phonehistory.phone-history-main-6 D:\Projetos\Telefone\modules\phone-history\android\src\main\res
+expo.modules.phonehistory.phone-history-release-7 D:\Projetos\Telefone\modules\phone-history\android\src\release\res
+gradleHome-0 C:\Users\correiacarvalho\.gradle

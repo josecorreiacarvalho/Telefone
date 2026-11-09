@@ -1,0 +1,92 @@
+-- Merging decision tree log ---
+manifest
+ADDED from D:\Projetos\Telefone\modules\phone-history\android\src\main\AndroidManifest.xml:1:1-28:12
+INJECTED from D:\Projetos\Telefone\modules\phone-history\android\src\main\AndroidManifest.xml:1:1-28:12
+	package
+		INJECTED from D:\Projetos\Telefone\modules\phone-history\android\src\main\AndroidManifest.xml
+	xmlns:android
+		ADDED from D:\Projetos\Telefone\modules\phone-history\android\src\main\AndroidManifest.xml:1:11-69
+uses-permission#android.permission.READ_CALL_LOG
+ADDED from D:\Projetos\Telefone\modules\phone-history\android\src\main\AndroidManifest.xml:2:5-72
+	android:name
+		ADDED from D:\Projetos\Telefone\modules\phone-history\android\src\main\AndroidManifest.xml:2:22-69
+uses-permission#android.permission.WRITE_CALL_LOG
+ADDED from D:\Projetos\Telefone\modules\phone-history\android\src\main\AndroidManifest.xml:3:5-73
+	android:name
+		ADDED from D:\Projetos\Telefone\modules\phone-history\android\src\main\AndroidManifest.xml:3:22-70
+uses-permission#android.permission.CALL_PHONE
+ADDED from D:\Projetos\Telefone\modules\phone-history\android\src\main\AndroidManifest.xml:4:5-69
+	android:name
+		ADDED from D:\Projetos\Telefone\modules\phone-history\android\src\main\AndroidManifest.xml:4:22-66
+uses-permission#android.permission.POST_NOTIFICATIONS
+ADDED from D:\Projetos\Telefone\modules\phone-history\android\src\main\AndroidManifest.xml:5:5-77
+	android:name
+		ADDED from D:\Projetos\Telefone\modules\phone-history\android\src\main\AndroidManifest.xml:5:22-74
+uses-permission#android.permission.USE_FULL_SCREEN_INTENT
+ADDED from D:\Projetos\Telefone\modules\phone-history\android\src\main\AndroidManifest.xml:6:5-81
+	android:name
+		ADDED from D:\Projetos\Telefone\modules\phone-history\android\src\main\AndroidManifest.xml:6:22-78
+application
+ADDED from D:\Projetos\Telefone\modules\phone-history\android\src\main\AndroidManifest.xml:7:5-27:19
+activity#expo.modules.phonehistory.PhoneDialActivity
+ADDED from D:\Projetos\Telefone\modules\phone-history\android\src\main\AndroidManifest.xml:8:9-18:20
+	android:exported
+		ADDED from D:\Projetos\Telefone\modules\phone-history\android\src\main\AndroidManifest.xml:8:78-101
+	android:name
+		ADDED from D:\Projetos\Telefone\modules\phone-history\android\src\main\AndroidManifest.xml:8:19-77
+intent-filter#action:name:android.intent.action.DIAL+category:name:android.intent.category.DEFAULT
+ADDED from D:\Projetos\Telefone\modules\phone-history\android\src\main\AndroidManifest.xml:9:13-12:29
+action#android.intent.action.DIAL
+ADDED from D:\Projetos\Telefone\modules\phone-history\android\src\main\AndroidManifest.xml:10:17-69
+	android:name
+		ADDED from D:\Projetos\Telefone\modules\phone-history\android\src\main\AndroidManifest.xml:10:25-66
+category#android.intent.category.DEFAULT
+ADDED from D:\Projetos\Telefone\modules\phone-history\android\src\main\AndroidManifest.xml:11:17-76
+	android:name
+		ADDED from D:\Projetos\Telefone\modules\phone-history\android\src\main\AndroidManifest.xml:11:27-73
+intent-filter#action:name:android.intent.action.DIAL+category:name:android.intent.category.DEFAULT+data:scheme:tel
+ADDED from D:\Projetos\Telefone\modules\phone-history\android\src\main\AndroidManifest.xml:13:13-17:29
+data
+ADDED from D:\Projetos\Telefone\modules\phone-history\android\src\main\AndroidManifest.xml:16:17-46
+	android:scheme
+		ADDED from D:\Projetos\Telefone\modules\phone-history\android\src\main\AndroidManifest.xml:16:23-43
+activity#expo.modules.phonehistory.PhoneCallActivity
+ADDED from D:\Projetos\Telefone\modules\phone-history\android\src\main\AndroidManifest.xml:19:9-105
+	android:exported
+		ADDED from D:\Projetos\Telefone\modules\phone-history\android\src\main\AndroidManifest.xml:19:78-102
+	android:name
+		ADDED from D:\Projetos\Telefone\modules\phone-history\android\src\main\AndroidManifest.xml:19:19-77
+receiver#expo.modules.phonehistory.PhoneCallReceiver
+ADDED from D:\Projetos\Telefone\modules\phone-history\android\src\main\AndroidManifest.xml:20:9-105
+	android:exported
+		ADDED from D:\Projetos\Telefone\modules\phone-history\android\src\main\AndroidManifest.xml:20:78-102
+	android:name
+		ADDED from D:\Projetos\Telefone\modules\phone-history\android\src\main\AndroidManifest.xml:20:19-77
+service#expo.modules.phonehistory.PhoneCallService
+ADDED from D:\Projetos\Telefone\modules\phone-history\android\src\main\AndroidManifest.xml:21:9-26:19
+	android:exported
+		ADDED from D:\Projetos\Telefone\modules\phone-history\android\src\main\AndroidManifest.xml:21:136-159
+	android:permission
+		ADDED from D:\Projetos\Telefone\modules\phone-history\android\src\main\AndroidManifest.xml:21:76-135
+	android:name
+		ADDED from D:\Projetos\Telefone\modules\phone-history\android\src\main\AndroidManifest.xml:21:18-75
+meta-data#android.telecom.IN_CALL_SERVICE_UI
+ADDED from D:\Projetos\Telefone\modules\phone-history\android\src\main\AndroidManifest.xml:22:13-97
+	android:value
+		ADDED from D:\Projetos\Telefone\modules\phone-history\android\src\main\AndroidManifest.xml:22:74-94
+	android:name
+		ADDED from D:\Projetos\Telefone\modules\phone-history\android\src\main\AndroidManifest.xml:22:24-73
+intent-filter#action:name:android.telecom.InCallService
+ADDED from D:\Projetos\Telefone\modules\phone-history\android\src\main\AndroidManifest.xml:23:13-25:29
+action#android.telecom.InCallService
+ADDED from D:\Projetos\Telefone\modules\phone-history\android\src\main\AndroidManifest.xml:24:17-72
+	android:name
+		ADDED from D:\Projetos\Telefone\modules\phone-history\android\src\main\AndroidManifest.xml:24:25-69
+uses-sdk
+INJECTED from D:\Projetos\Telefone\modules\phone-history\android\src\main\AndroidManifest.xml reason: use-sdk injection requested
+INJECTED from D:\Projetos\Telefone\modules\phone-history\android\src\main\AndroidManifest.xml
+INJECTED from D:\Projetos\Telefone\modules\phone-history\android\src\main\AndroidManifest.xml
+	android:targetSdkVersion
+		INJECTED from D:\Projetos\Telefone\modules\phone-history\android\src\main\AndroidManifest.xml
+	android:minSdkVersion
+		INJECTED from D:\Projetos\Telefone\modules\phone-history\android\src\main\AndroidManifest.xml
