@@ -8,6 +8,7 @@ import android.app.Person
 import android.os.Build
 import android.content.Intent
 import android.telecom.Call
+import android.telecom.CallAudioState
 import android.telecom.InCallService
 
 @Suppress("DEPRECATION")
@@ -15,11 +16,19 @@ class PhoneCallService : InCallService() {
   companion object {
     var current: PhoneCallService? = null
       private set
+
+    // Notifica a tela de chamada quando o Android confirma uma mudança de áudio.
+    var audioRouteListener: (() -> Unit)? = null
   }
 
   override fun onCreate() {
     super.onCreate()
     current = this
+  }
+
+  override fun onCallAudioStateChanged(audioState: CallAudioState) {
+    super.onCallAudioStateChanged(audioState)
+    audioRouteListener?.invoke()
   }
 
   private val callbacks = mutableMapOf<Call, Call.Callback>()
@@ -100,6 +109,7 @@ class PhoneCallService : InCallService() {
 
   override fun onDestroy() {
     if (current === this) current = null
+    audioRouteListener = null
     callbacks.forEach { (call, callback) ->
       call.unregisterCallback(callback)
       notifications.cancel(call.hashCode())
