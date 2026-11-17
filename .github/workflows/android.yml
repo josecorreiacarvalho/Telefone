@@ -31,8 +31,6 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Configurar Android SDK
-        uses: android-actions/setup-android@v3
 
       - name: Instalar Android NDK
         run: |
@@ -54,3 +52,4 @@ jobs:
           name: Telefone-APK
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+
