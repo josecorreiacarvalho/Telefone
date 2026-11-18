@@ -1,15 +1,16 @@
+
 import { Tabs } from "expo-router";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { colors, fonts } from "../../lib/theme";
 
 const tabs = [
-  { name: "index", title: "Recentes", icon: "time", outline: "time-outline" },
   {
     name: "keypad",
     title: "Teclado",
     icon: "keypad",
     outline: "keypad-outline",
   },
+  { name: "index", title: "Recentes", icon: "time", outline: "time-outline" },
   {
     name: "favorites",
     title: "Favoritos",
