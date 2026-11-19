@@ -1,28 +1,13 @@
-
 import { Tabs } from "expo-router";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { colors, fonts } from "../../lib/theme";
 
 const tabs = [
-  {
-    name: "keypad",
-    title: "Teclado",
-    icon: "keypad",
-    outline: "keypad-outline",
-  },
+  { name: "contacts", title: "Contatos", icon: "people", outline: "people-outline" },
   { name: "index", title: "Recentes", icon: "time", outline: "time-outline" },
-  {
-    name: "favorites",
-    title: "Favoritos",
-    icon: "star",
-    outline: "star-outline",
-  },
-  {
-    name: "settings",
-    title: "Ajustes",
-    icon: "settings",
-    outline: "settings-outline",
-  },
+  { name: "keypad", title: "Teclado", icon: "keypad", outline: "keypad-outline" },
+  { name: "favorites", title: "Favoritos", icon: "star", outline: "star-outline" },
+  { name: "settings", title: "Ajustes", icon: "settings", outline: "settings-outline" },
 ] as const;
 
 export default function TabLayout() {
@@ -39,7 +24,7 @@ export default function TabLayout() {
           elevation: 0,
           shadowOpacity: 0,
         },
-        tabBarLabelStyle: { fontFamily: fonts.medium, fontSize: 11 },
+        tabBarLabelStyle: { fontFamily: fonts.medium, fontSize: 10 },
       }}
     >
       {tabs.map((tab) => (
