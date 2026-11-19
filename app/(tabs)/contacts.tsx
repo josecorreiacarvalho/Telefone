@@ -12,11 +12,35 @@ import {
 import { useFocusEffect, router } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import Ionicons from "@expo/vector-icons/Ionicons";
+import { Image } from "expo-image";
 import { getPermissionsAsync, requestPermissionsAsync } from "expo-contacts";
-import { loadContacts as readAgenda, matchesContact, type ContactItem } from "../../lib/contacts";
+import { loadContacts as readAgenda, initials, type ContactItem } from "../../lib/contacts";
 import { colors, fonts } from "../../lib/theme";
 
-type ContactRow = { id: string; name: string; number: string };
+type ContactRow = {
+  id: string;
+  name: string;
+  number: string;
+  image: string | null;
+};
+
+function ContactAvatar({ item }: { item: ContactRow }) {
+  const [imageFailed, setImageFailed] = useState(false);
+  return (
+    <View style={styles.avatar}>
+      {item.image && !imageFailed ? (
+        <Image
+          source={{ uri: item.image }}
+          style={styles.avatarImage}
+          contentFit="cover"
+          onError={() => setImageFailed(true)}
+        />
+      ) : (
+        <Text style={styles.initials}>{initials(item.name)}</Text>
+      )}
+    </View>
+  );
+}
 
 export default function ContactsScreen() {
   const [contacts, setContacts] = useState<ContactRow[]>([]);
@@ -52,6 +76,7 @@ export default function ContactsScreen() {
           id: `${contact.id}-${index}`,
           name: contact.name,
           number: phone.number,
+          image: contact.image,
         })),
       );
 
@@ -172,9 +197,7 @@ export default function ContactsScreen() {
           }
           renderItem={({ item }) => (
             <View style={styles.contactCard}>
-              <View style={styles.avatar}>
-                <Ionicons name="person-outline" size={23} color={colors.accent} />
-              </View>
+              <ContactAvatar item={item} />
               <View style={styles.contactInfo}>
                 <Text style={styles.name} numberOfLines={1}>{item.name}</Text>
                 <Text style={styles.body} numberOfLines={1}>{item.number}</Text>
@@ -268,6 +291,13 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(186,230,253,0.13)",
     alignItems: "center",
     justifyContent: "center",
+    overflow: "hidden",
+  },
+  avatarImage: { width: "100%", height: "100%" },
+  initials: {
+    color: colors.accent,
+    fontFamily: fonts.medium,
+    fontSize: 17,
   },
   contactInfo: { flex: 1, minWidth: 0 },
   name: { color: colors.text, fontFamily: fonts.semibold, fontSize: 15 },
