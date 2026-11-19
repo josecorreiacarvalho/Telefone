@@ -1,554 +1,743 @@
-import { useCallback, useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
+
 import {
-  ActivityIndicator,
-  Alert,
-  AppState,
-  FlatList,
-  Linking,
-  PermissionsAndroid,
-  Pressable,
-  StyleSheet,
-  Text,
   View,
+  Text,
+  Image,
+  StyleSheet,
+  Pressable,
+  ScrollView,
 } from "react-native";
-import { useFocusEffect, router } from "expo-router";
-import { SafeAreaView } from "react-native-safe-area-context";
-import Ionicons from "@expo/vector-icons/Ionicons";
-import {
-  placePhoneCall,
-  phoneHistory,
-  type CallCursor,
-  type CallEntry,
-} from "../../modules/phone-history";
-import {
-  describeCall,
-  formatCallDuration,
-  mergeCallPages,
-} from "../../lib/callHistory";
-import { dialNumber } from "../../lib/contactActions";
-import { colors, fonts } from "../../lib/theme";
 
-const permission = PermissionsAndroid.PERMISSIONS.READ_CALL_LOG;
-const dateFormat = new Intl.DateTimeFormat("pt-BR", {
-  day: "2-digit",
-  month: "2-digit",
-  year: "numeric",
-  hour: "2-digit",
-  minute: "2-digit",
-});
+import { Ionicons } from "@expo/vector-icons";
+import * as Location from "expo-location";
 
-export default function RecentScreen() {
-  const [rows, setRows] = useState<CallEntry[]>([]);
-  const [next, setNext] = useState<CallCursor | null>(null);
-  const [allowed, setAllowed] = useState<boolean | null>(null);
-  const [busy, setBusy] = useState(!!phoneHistory);
-  const [paging, setPaging] = useState(false);
-  const [requesting, setRequesting] = useState(false);
-  const [blocked, setBlocked] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const generation = useRef(0);
-  const dialLock = useRef(false);
-  const permissionLock = useRef(false);
+import AppBackground from "../../components/AppBackground";
+import CustomAlert from "../../components/CustomAlert";
 
-  const load = useCallback(async (cursor: CallCursor | null = null) => {
-    if (!phoneHistory) return;
-    const token = ++generation.current;
-    const valid = () => token === generation.current;
-    if (cursor) setPaging(true);
-    else setBusy(true);
-    setError(null);
-    try {
-      const granted = await PermissionsAndroid.check(permission);
-      if (!valid()) return;
-      setAllowed(granted);
-      if (!granted) {
-        setRows([]);
-        setNext(null);
-        return;
-      }
-      const result = await phoneHistory.getPage(
-        cursor?.date ?? null,
-        cursor?.id ?? null,
-      );
-      if (!valid()) return;
-      setRows((current) => mergeCallPages(cursor ? current : [], result.items));
-      setNext(result.next);
-    } catch {
-      if (valid()) {
-        if (!cursor) {
-          setRows([]);
-          setNext(null);
-        }
-        setError(
-          "Não foi possível ler o histórico. Confira a permissão e tente novamente.",
-        );
-      }
-    } finally {
-      if (valid()) {
-        setBusy(false);
-        setPaging(false);
-      }
-    }
-  }, []);
+import { addActivity } from "../../utils/activityStorage";
 
-  useFocusEffect(
-    useCallback(() => {
-      void load();
-      const sub = AppState.addEventListener("change", (state) => {
-        if (state === "active" && !permissionLock.current) void load();
-      });
-      return () => {
-        generation.current++;
-        sub.remove();
-      };
-    }, [load]),
-  );
+const BLUE = "#123B68";
+const GREEN = "#287D60";
 
-  const authorize = async () => {
-    if (permissionLock.current) return;
-    permissionLock.current = true;
-    setRequesting(true);
-    try {
-      const result = await PermissionsAndroid.request(permission, {
-        title: "Histórico de chamadas",
-        message:
-          "O Telefone precisa ler o histórico do Android para mostrar suas chamadas recentes.",
-        buttonPositive: "Continuar",
-        buttonNegative: "Agora não",
-      });
-      setBlocked(result === PermissionsAndroid.RESULTS.NEVER_ASK_AGAIN);
-      await load();
-    } catch {
-      Alert.alert(
-        "Histórico",
-        "Não foi possível solicitar a permissão nesta instalação.",
-      );
-    } finally {
-      permissionLock.current = false;
-      setRequesting(false);
-    }
-  };
-  const openSettings = () => {
-    void Linking.openSettings().catch(() =>
-      Alert.alert(
-        "Permissões",
-        "Abra as configurações do app Telefone no Android.",
-      ),
-    );
-  };
-  const dial = async (number: string) => {
-    if (dialLock.current) return;
-    dialLock.current = true;
-    try {
-      await placePhoneCall(number);
-    } catch {
-      Alert.alert("Ligar", "Não foi possível abrir o discador.");
-    } finally {
-      dialLock.current = false;
-    }
-  };
+type ActivityType = "Caminhada" | "Corrida";
+type GpsQuality = "idle" | "waiting" | "good" | "weak" | "paused" | "unavailable";
 
-  const confirmDelete = (id: string | null) => {
-    Alert.alert(
-      id === null ? "Limpar histórico?" : "Excluir chamada?",
-      id === null
-        ? "Todas as chamadas do histórico do Android serão excluídas."
-        : "Esta chamada será excluída do histórico do Android.",
-      [
-        { text: "Cancelar", style: "cancel" },
-        {
-          text: "Excluir",
-          style: "destructive",
-          onPress: () => void deleteCalls(id),
-        },
-      ],
-    );
-  };
+type Point = {
+  latitude: number;
+  longitude: number;
+  timestamp: number;
+};
 
-  const deleteCalls = async (id: string | null) => {
-    if (!phoneHistory || permissionLock.current) return;
-    permissionLock.current = true;
-    setRequesting(true);
-    try {
-      const result = await PermissionsAndroid.request(
-        PermissionsAndroid.PERMISSIONS.WRITE_CALL_LOG,
-      );
-      if (result !== PermissionsAndroid.RESULTS.GRANTED) {
-        Alert.alert(
-          "Histórico",
-          "O Android não autorizou a exclusão de chamadas.",
-        );
-        return;
-      }
-      await phoneHistory.deleteCalls(id);
-      await load();
-    } catch {
-      Alert.alert(
-        "Histórico",
-        "Não foi possível excluir do histórico do Android.",
-      );
-    } finally {
-      permissionLock.current = false;
-      setRequesting(false);
-    }
-  };
+function calculateDistance(a: Point, b: Point): number {
+  const rad = Math.PI / 180;
+
+  const dLat = (b.latitude - a.latitude) * rad;
+  const dLon = (b.longitude - a.longitude) * rad;
+
+  const value =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(a.latitude * rad) *
+      Math.cos(b.latitude * rad) *
+      Math.sin(dLon / 2) ** 2;
 
   return (
-    <SafeAreaView style={styles.screen} edges={["top", "left", "right"]}>
-      <View style={styles.header}>
-        <View style={styles.row}>
-          <View style={styles.flex}>
-            <Text style={styles.eyebrow}>TELEFONE</Text>
-            <Text style={styles.title}>Recentes</Text>
-          </View>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Atualizar histórico"
-            disabled={!phoneHistory || busy || paging || requesting}
-            onPress={() => void load()}
-            style={[
-              styles.iconButton,
-              (!phoneHistory || busy || paging || requesting) &&
-                styles.disabled,
-            ]}
-          >
-            {busy ? (
-              <ActivityIndicator color={colors.accent} />
-            ) : (
-              <Ionicons
-                name="refresh-outline"
-                size={22}
-                color={colors.accent}
-              />
-            )}
-          </Pressable>
-        </View>
-        {allowed && rows.length > 0 && (
-          <Pressable
-            accessibilityRole="button"
-            disabled={requesting}
-            onPress={() => confirmDelete(null)}
-            style={[styles.secondary, requesting && styles.disabled]}
-          >
-            <Text style={styles.actionText}>Limpar histórico</Text>
-          </Pressable>
-        )}
-        <Text style={styles.subtitle}>
-          Suas chamadas feitas, recebidas e perdidas.
-        </Text>
-      </View>
-      {!phoneHistory ? (
-        <View style={styles.notice}>
-          <Ionicons name="time-outline" size={38} color={colors.accent} />
-          <Text style={styles.name}>Histórico de chamadas</Text>
-          <Text style={styles.body}>
-            Instale o APK de teste do Telefone para acessar o histórico do
-            Android.
-          </Text>
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => router.push("/keypad")}
-            style={styles.action}
-          >
-            <Text style={styles.actionText}>Abrir teclado</Text>
-          </Pressable>
-        </View>
-      ) : allowed === false ? (
-        <View style={styles.notice}>
-          <Ionicons
-            name="shield-checkmark-outline"
-            size={38}
-            color={colors.accent}
+    6371000 *
+    2 *
+    Math.atan2(Math.sqrt(value), Math.sqrt(Math.max(0, 1 - value)))
+  );
+}
+
+function formatTime(totalSeconds: number): string {
+  const hours = Math.floor(totalSeconds / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const seconds = totalSeconds % 60;
+
+  return [hours, minutes, seconds]
+    .map((value) => String(value).padStart(2, "0"))
+    .join(":");
+}
+
+function formatNumber(value: number, digits: number): string {
+  return value.toFixed(digits).replace(".", ",");
+}
+
+export default function HomeScreen() {
+  const [activityType, setActivityType] = useState<ActivityType>("Caminhada");
+
+  const [status, setStatus] = useState<
+    "idle" | "starting" | "running" | "paused"
+  >("idle");
+
+  const [seconds, setSeconds] = useState(0);
+  const [meters, setMeters] = useState(0);
+  const [gpsMessage, setGpsMessage] = useState("Pronto para começar");
+  const [gpsQuality, setGpsQuality] = useState<GpsQuality>("idle");
+  const [gpsAccuracy, setGpsAccuracy] = useState<number | null>(null);
+
+  const locationSubscription = useRef<Location.LocationSubscription | null>(
+    null,
+  );
+
+  const previousPoint = useRef<Point | null>(null);
+  const activeRef = useRef(false);
+  const pausedRef = useRef(false);
+  const startingRef = useRef(false);
+  const sessionRef = useRef(0);
+  const metersRef = useRef(0);
+  const secondsRef = useRef(0);
+  const typeRef = useRef<ActivityType>("Caminhada");
+
+  const [alertData, setAlertData] = useState<{
+    visible: boolean;
+    title: string;
+    message: string;
+    type: "info" | "success" | "error" | "confirm";
+  }>({
+    visible: false,
+    title: "",
+    message: "",
+    type: "info",
+  });
+
+  function showAlert(
+    title: string,
+    message: string,
+    type: "info" | "success" | "error" = "info",
+  ) {
+    setAlertData({
+      visible: true,
+      title,
+      message,
+      type,
+    });
+  }
+
+  function closeAlert() {
+    setAlertData((current) => ({
+      ...current,
+      visible: false,
+    }));
+  }
+
+  useEffect(() => {
+    if (status !== "running") return;
+
+    const timer = setInterval(() => {
+      secondsRef.current += 1;
+      setSeconds(secondsRef.current);
+    }, 1000);
+
+    return () => clearInterval(timer);
+  }, [status]);
+
+  useEffect(() => {
+    return () => {
+      activeRef.current = false;
+      sessionRef.current += 1;
+      locationSubscription.current?.remove();
+      locationSubscription.current = null;
+    };
+  }, []);
+
+  async function startActivity() {
+    if (startingRef.current || activeRef.current) return;
+
+    startingRef.current = true;
+    const session = ++sessionRef.current;
+
+    setStatus("starting");
+    setGpsMessage("Verificando GPS...");
+    setGpsQuality("waiting");
+    setGpsAccuracy(null);
+
+    try {
+      const permission = await Location.requestForegroundPermissionsAsync();
+
+      if (permission.status !== "granted") {
+        throw new Error(
+          "Permita o acesso à localização para registrar sua caminhada.",
+        );
+      }
+
+      const enabled = await Location.hasServicesEnabledAsync();
+
+      if (!enabled) {
+        throw new Error("Ative a localização (GPS) do celular.");
+      }
+
+      if (session !== sessionRef.current) return;
+
+      locationSubscription.current?.remove();
+      locationSubscription.current = null;
+
+      previousPoint.current = null;
+      metersRef.current = 0;
+      secondsRef.current = 0;
+      typeRef.current = activityType;
+
+      setMeters(0);
+      setSeconds(0);
+
+      activeRef.current = true;
+      pausedRef.current = false;
+
+      const subscription = await Location.watchPositionAsync(
+        {
+          accuracy: Location.Accuracy.High,
+          distanceInterval: 5,
+          timeInterval: 2000,
+        },
+        (location) => {
+          if (
+            session !== sessionRef.current ||
+            !activeRef.current ||
+            pausedRef.current
+          ) {
+            return;
+          }
+
+          const accuracy = location.coords.accuracy;
+          setGpsAccuracy(accuracy);
+          setGpsQuality(accuracy == null || accuracy > 35 ? "weak" : "good");
+
+          if (accuracy == null || accuracy > 35) {
+            setGpsMessage("Aguardando melhor sinal GPS...");
+            return;
+          }
+
+          const currentPoint: Point = {
+            latitude: location.coords.latitude,
+            longitude: location.coords.longitude,
+            timestamp: location.timestamp,
+          };
+
+          const previous = previousPoint.current;
+
+          if (!previous) {
+            previousPoint.current = currentPoint;
+            setGpsMessage("GPS ativo");
+            return;
+          }
+
+          const elapsed = (currentPoint.timestamp - previous.timestamp) / 1000;
+
+          if (elapsed <= 0) return;
+
+          const distance = calculateDistance(previous, currentPoint);
+
+          const speedMetersPerSecond = distance / elapsed;
+
+          // Desconsidera pequenos movimentos causados
+          // pelo GPS e saltos de posição impossíveis.
+          if (distance < 2) return;
+
+          if (speedMetersPerSecond > 8) {
+            previousPoint.current = currentPoint;
+            setGpsMessage("Ajustando sinal GPS...");
+            return;
+          }
+
+          metersRef.current += distance;
+          setMeters(metersRef.current);
+
+          previousPoint.current = currentPoint;
+          setGpsMessage("GPS ativo");
+        },
+        (error) => {
+          if (session === sessionRef.current) {
+            setGpsMessage(`Erro de localização: ${error}`);
+            setGpsQuality("unavailable");
+            setGpsAccuracy(null);
+          }
+        },
+      );
+
+      if (session !== sessionRef.current || !activeRef.current) {
+        subscription.remove();
+        return;
+      }
+
+      locationSubscription.current = subscription;
+      setStatus("running");
+      setGpsMessage("Aguardando posição GPS...");
+      setGpsQuality("waiting");
+    } catch (error) {
+      if (session === sessionRef.current) {
+        activeRef.current = false;
+        pausedRef.current = false;
+        locationSubscription.current?.remove();
+        locationSubscription.current = null;
+
+        setStatus("idle");
+        setGpsMessage("GPS indisponível");
+        setGpsQuality("unavailable");
+        setGpsAccuracy(null);
+
+        showAlert(
+          "Não foi possível iniciar",
+          error instanceof Error
+            ? error.message
+            : "Verifique a localização do celular.",
+          "error",
+        );
+      }
+    } finally {
+      startingRef.current = false;
+    }
+  }
+
+  function togglePause() {
+    if (status === "running") {
+      pausedRef.current = true;
+      previousPoint.current = null;
+
+      setStatus("paused");
+      setGpsMessage("Atividade pausada");
+      setGpsQuality("paused");
+      return;
+    }
+
+    if (status === "paused") {
+      previousPoint.current = null;
+      pausedRef.current = false;
+
+      setStatus("running");
+      setGpsMessage("Retomando GPS...");
+      setGpsQuality("waiting");
+      setGpsAccuracy(null);
+    }
+  }
+
+  
+async function finishActivity() {
+  if (!activeRef.current) return;
+
+  activeRef.current = false;
+  pausedRef.current = false;
+  sessionRef.current += 1;
+
+  locationSubscription.current?.remove();
+  locationSubscription.current = null;
+  previousPoint.current = null;
+
+  const finalDistance = metersRef.current;
+  const finalSeconds = secondsRef.current;
+  const finalType = typeRef.current;
+
+  setStatus("idle");
+  setActivityType("Caminhada");
+  setGpsMessage("Pronto para começar");
+  setGpsQuality("idle");
+  setGpsAccuracy(null);
+
+  metersRef.current = 0;
+  secondsRef.current = 0;
+
+  setMeters(0);
+  setSeconds(0);
+
+  if (finalSeconds === 0 && finalDistance === 0) {
+    return;
+  }
+
+  try {
+    await addActivity({
+      type: finalType,
+      distanceMeters: finalDistance,
+      durationSeconds: finalSeconds,
+    });
+
+    showAlert(
+      "Atividade salva!",
+      `${finalType}\n\n` +
+        `Distância: ${formatNumber(finalDistance / 1000, 2)} km\n` +
+        `Tempo: ${formatTime(finalSeconds)}`,
+      "success"
+    );
+  } catch {
+    showAlert(
+      "Erro ao salvar",
+      "Não foi possível salvar a atividade. Tente novamente.",
+      "error"
+    );
+  }
+}
+
+
+  function confirmFinish() {
+    setAlertData({
+      visible: true,
+      title: "Finalizar atividade?",
+      message: "O percurso será salvo no histórico.",
+      type: "confirm",
+    });
+  }
+
+  const speed = seconds > 0 ? (meters / seconds) * 3.6 : 0;
+
+  const isActive = status === "running" || status === "paused";
+
+  const gpsIndicator = {
+    idle: { label: "GPS não iniciado", icon: "radio-button-off-outline", color: "#B8DDF4" },
+    waiting: { label: "Aguardando GPS", icon: "hourglass-outline", color: "#E1C48A" },
+    good: { label: "GPS bom", icon: "checkmark-circle-outline", color: "#72D9A9" },
+    weak: { label: "GPS fraco", icon: "warning-outline", color: "#FFD27A" },
+    paused: { label: "GPS pausado", icon: "pause-circle-outline", color: "#B8DDF4" },
+    unavailable: { label: "GPS indisponível", icon: "alert-circle-outline", color: "#FF9A9A" },
+  } as const;
+  const gpsDisplay = gpsIndicator[gpsQuality];
+
+  return (
+    <AppBackground>
+      <View style={styles.container}>
+        <View style={styles.header}>
+          <Image
+            source={require("../../assets/images/caminhar-logo.png")}
+            style={styles.logo}
+            resizeMode="contain"
           />
-          <Text style={styles.name}>Acesso ao histórico</Text>
-          <Text style={styles.body}>
-            Autorize o acesso para mostrar suas chamadas. Se a opção não
-            aparecer nas permissões, o Android pode ter restringido o acesso
-            nesta instalação.
-          </Text>
-          {!blocked && (
-            <Pressable
-              accessibilityRole="button"
-              disabled={requesting}
-              onPress={() => void authorize()}
-              style={[styles.action, requesting && styles.disabled]}
-            >
-              <Text style={styles.actionText}>
-                {requesting ? "Aguarde…" : "Autorizar histórico"}
-              </Text>
-            </Pressable>
-          )}
-          <Pressable
-            accessibilityRole="button"
-            onPress={openSettings}
-            style={styles.secondary}
-          >
-            <Text style={styles.actionText}>Permissões no Android</Text>
-          </Pressable>
         </View>
-      ) : busy && !rows.length ? (
-        <View style={styles.empty}>
-          <ActivityIndicator color={colors.accent} size="large" />
-          <Text style={styles.body}>Carregando chamadas…</Text>
-        </View>
-      ) : (
-        <FlatList
-          data={rows}
-          keyExtractor={(item) => item.id}
-          contentContainerStyle={styles.list}
+
+        <ScrollView
+          style={styles.content}
+          contentContainerStyle={styles.contentInner}
           showsVerticalScrollIndicator={false}
-          refreshing={busy}
-          onRefresh={() => void load()}
-          initialNumToRender={12}
-          maxToRenderPerBatch={12}
-          windowSize={7}
-          ListEmptyComponent={
-            <View style={styles.empty}>
-              <Ionicons name="time-outline" size={38} color={colors.accent} />
-              <Text style={styles.body}>
-                {error || "Nenhuma chamada registrada."}
+        >
+          <View style={styles.card}>
+            <Text style={styles.label}>DISTÂNCIA PERCORRIDA</Text>
+
+            <Text style={styles.distance}>
+              {formatNumber(meters / 1000, 2)}
+              <Text style={styles.unit}> km</Text>
+            </Text>
+
+            <View style={styles.statsRow}>
+              <View style={styles.stat}>
+                <Ionicons name="time-outline" size={24} color={BLUE} />
+
+                <Text style={styles.statValue}>{formatTime(seconds)}</Text>
+
+                <Text style={styles.statLabel}>Tempo</Text>
+              </View>
+
+              <View style={styles.stat}>
+                <Ionicons name="speedometer-outline" size={24} color={BLUE} />
+
+                <Text style={styles.statValue}>
+                  {formatNumber(speed, 1)} km/h
+                </Text>
+
+                <Text style={styles.statLabel}>Velocidade média</Text>
+              </View>
+            </View>
+
+            <View style={styles.gpsIndicator}>
+              <Ionicons
+                name={gpsDisplay.icon}
+                size={18}
+                color={gpsDisplay.color}
+              />
+              <Text style={[styles.gpsIndicatorText, { color: gpsDisplay.color }]}>
+                {gpsDisplay.label}
               </Text>
-              {error && (
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={() => void load()}
-                  style={styles.action}
-                >
-                  <Text style={styles.actionText}>Tentar novamente</Text>
-                </Pressable>
+              {gpsAccuracy != null && (gpsQuality === "good" || gpsQuality === "weak") && (
+                <Text style={styles.gpsAccuracy}>
+                  ±{Math.round(gpsAccuracy)} m
+                </Text>
               )}
             </View>
-          }
-          ListFooterComponent={
-            next ? (
-              <View style={styles.footer}>
-                {error && <Text style={styles.body}>{error}</Text>}
-                <Pressable
-                  accessibilityRole="button"
-                  disabled={busy || paging}
-                  onPress={() => void load(next)}
-                  style={[styles.action, (busy || paging) && styles.disabled]}
-                >
-                  <Text style={styles.actionText}>
-                    {paging ? "Carregando…" : "Carregar mais"}
-                  </Text>
-                </Pressable>
-              </View>
-            ) : undefined
-          }
-          renderItem={({ item }) => {
-            const number = item.number ? dialNumber(item.number) : null;
-            const title =
-              item.name?.trim() ||
-              item.number ||
-              (item.presentation === 2
-                ? "Número privado"
-                : "Número desconhecido");
-            const missed = item.type === 3;
-            const duration = formatCallDuration(item.duration);
-            const date =
-              Number.isFinite(item.date) && item.date > 0
-                ? dateFormat.format(item.date)
-                : "Data indisponível";
-            return (
-              <View style={styles.callCard}>
-                <View style={styles.callIcon}>
-                  <Ionicons
-                    name={
-                      missed
-                        ? "close-outline"
-                        : item.type === 2
-                          ? "arrow-up-outline"
-                          : item.type === 1
-                            ? "arrow-down-outline"
-                            : "call-outline"
-                    }
-                    size={23}
-                    color={missed ? "#FDA4AF" : colors.accent}
-                  />
-                </View>
-                <View style={styles.flex}>
-                  <Text style={styles.name} numberOfLines={2}>
-                    {title}
-                  </Text>
-                  {item.name && item.number && item.name !== item.number && (
-                    <Text style={styles.body}>{item.number}</Text>
-                  )}
-                  <Text style={[styles.meta, missed && styles.missed]}>
-                    {describeCall(item.type)} · {date}
-                    {duration ? ` · ${duration}` : ""}
-                  </Text>
-                </View>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={`Excluir chamada de ${title}`}
-                  disabled={requesting}
-                  onPress={() => confirmDelete(item.id)}
-                  style={[styles.iconButton, requesting && styles.disabled]}
-                >
-                  <Ionicons name="trash-outline" size={20} color="#FDA4AF" />
-                </Pressable>
-                {number && (
+            <Text style={styles.gpsMessage}>{gpsMessage}</Text>
+
+            {status !== "running" && status !== "paused" && (
+              <>
+                <View style={styles.activityRow}>
                   <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={`Abrir ${title} no discador`}
-                    onPress={() => void dial(number)}
-                    style={styles.iconButton}
+                    disabled={status === "starting"}
+                    onPress={() => setActivityType("Caminhada")}
+                    style={[
+                      styles.activityChoice,
+                      activityType === "Caminhada" && styles.activitySelected,
+                    ]}
                   >
-                    <Ionicons
-                      name="call-outline"
-                      size={21}
-                      color={colors.accent}
-                    />
+                    <Text
+                      style={[
+                        styles.activityText,
+                        activityType === "Caminhada" &&
+                          styles.activityTextSelected,
+                      ]}
+                    >
+                      Caminhada
+                    </Text>
                   </Pressable>
-                )}
+
+                  <Pressable
+                    disabled={status === "starting"}
+                    onPress={() => setActivityType("Corrida")}
+                    style={[
+                      styles.activityChoice,
+                      activityType === "Corrida" && styles.activitySelected,
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.activityText,
+                        activityType === "Corrida" &&
+                          styles.activityTextSelected,
+                      ]}
+                    >
+                      Corrida
+                    </Text>
+                  </Pressable>
+                </View>
+
+                <Pressable
+                  disabled={status === "starting"}
+                  style={[
+                    styles.startButton,
+                    status === "starting" && styles.disabled,
+                  ]}
+                  onPress={() => void startActivity()}
+                >
+                  <Ionicons name="play" size={21} color="#FFFFFF" />
+
+                  <Text style={styles.buttonText}>
+                    {status === "starting"
+                      ? "CONECTANDO GPS..."
+                      : `INICIAR ${activityType.toUpperCase()}`}
+                  </Text>
+                </Pressable>
+              </>
+            )}
+
+            {isActive && (
+              <View style={styles.actionRow}>
+                <Pressable
+                  style={[styles.actionButton, styles.pauseButton]}
+                  onPress={togglePause}
+                >
+                  <Ionicons
+                    name={status === "paused" ? "play" : "pause"}
+                    size={20}
+                    color="#FFFFFF"
+                  />
+
+                  <Text style={styles.buttonText}>
+                    {status === "paused" ? "CONTINUAR" : "PAUSAR"}
+                  </Text>
+                </Pressable>
+
+                <Pressable
+                  style={[styles.actionButton, styles.finishButton]}
+                  onPress={confirmFinish}
+                >
+                  <Ionicons name="stop" size={18} color="#FFFFFF" />
+
+                  <Text style={styles.buttonText}>FINALIZAR</Text>
+                </Pressable>
               </View>
-            );
-          }}
-        />
-      )}
-    </SafeAreaView>
+            )}
+          </View>
+        </ScrollView>
+      </View>
+
+      <CustomAlert
+        visible={alertData.visible}
+        title={alertData.title}
+        message={alertData.message}
+        type={alertData.type}
+        onClose={closeAlert}
+        onConfirm={() => {
+          closeAlert();
+          void finishActivity();
+        }}
+      />
+    </AppBackground>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: {
+  container: {
     flex: 1,
-    backgroundColor: "transparent",
+    paddingHorizontal: 20,
+    paddingTop: 70,
+    paddingBottom: 90,
   },
-  flex: {
-    flex: 1,
-    minWidth: 0,
-  },
+
   header: {
-    padding: 20,
-    paddingTop: 22,
-    paddingBottom: 14,
-    width: "100%",
-    maxWidth: 600,
-    alignSelf: "center",
-  },
-  row: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-  },
-  eyebrow: {
-    color: colors.accent,
-    fontFamily: fonts.medium,
-    fontSize: 11,
-    letterSpacing: 2,
-  },
-  title: {
-    color: colors.text,
-    fontFamily: fonts.semibold,
-    fontSize: 28,
-    marginTop: 7,
-  },
-  subtitle: {
-    color: colors.muted,
-    fontFamily: fonts.regular,
-    fontSize: 13,
-    lineHeight: 21,
-    marginTop: 6,
-  },
-  iconButton: {
-    width: 44,
-    height: 44,
-    borderRadius: 14,
     alignItems: "center",
     justifyContent: "center",
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.card,
-  },
-  notice: {
-    margin: 20,
-    marginTop: 4,
-    padding: 20,
-    gap: 14,
-    width: "90%",
-    maxWidth: 560,
-    alignSelf: "center",
-    borderRadius: 22,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.card,
-  },
-  list: {
-    paddingHorizontal: 20,
-    paddingBottom: 20,
-    gap: 10,
     width: "100%",
-    maxWidth: 600,
-    alignSelf: "center",
   },
-  callCard: {
+
+  logo: {
+    width: "100%",
+    height: 130,
+  },
+
+  content: {
+    flex: 1,
+  },
+
+  contentInner: {
+    flexGrow: 1,
+    justifyContent: "flex-end",
+    paddingBottom: 30,
+  },
+
+  card: {
+    backgroundColor: "rgba(12, 24, 38, 0.50)",
+    borderRadius: 24,
+    padding: 20,
+  },
+
+  label: {
+    color: "#FFFFFF",
+    fontFamily: "Poppins_600SemiBold",
+    textAlign: "center",
+    fontSize: 13,
+  },
+
+  distance: {
+    color: "#FFFFFF",
+    fontFamily: "Poppins_700Bold",
+    fontSize: 43,
+    textAlign: "center",
+    marginTop: 8,
+  },
+
+  unit: {
+    fontSize: 21,
+  },
+
+  statsRow: {
     flexDirection: "row",
+    marginTop: 14,
+  },
+
+  stat: {
+    flex: 1,
     alignItems: "center",
-    gap: 12,
-    padding: 13,
+    gap: 4,
+  },
+
+  statValue: {
+    color: "#FFFFFF",
+    fontFamily: "Poppins_600SemiBold",
+    fontSize: 17,
+  },
+
+  statLabel: {
+    color: "#FFFFFF",
+    fontFamily: "Poppins_400Regular",
+    fontSize: 11,
+  },
+
+  gpsIndicator: {
+    flexDirection: "row",
+    alignSelf: "center",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 7,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
     borderRadius: 20,
     borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.card,
+    borderColor: "rgba(184,221,244,0.30)",
+    backgroundColor: "rgba(12,24,38,0.45)",
+    marginTop: 14,
   },
-  callIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 13,
-    backgroundColor: "rgba(186,230,253,0.13)",
-    alignItems: "center",
-    justifyContent: "center",
+
+  gpsIndicatorText: {
+    fontFamily: "Poppins_600SemiBold",
+    fontSize: 12,
   },
-  name: {
-    color: colors.text,
-    fontFamily: fonts.semibold,
-    fontSize: 15,
-  },
-  body: {
-    color: colors.muted,
-    fontFamily: fonts.regular,
-    fontSize: 13,
-    lineHeight: 21,
-  },
-  meta: {
-    color: colors.muted,
-    fontFamily: fonts.regular,
+
+  gpsAccuracy: {
+    color: "#E5EAF0",
+    fontFamily: "Poppins_400Regular",
     fontSize: 11,
-    marginTop: 5,
-    lineHeight: 17,
   },
-  missed: { color: "#FDA4AF" },
-  empty: {
-    padding: 24,
-    alignItems: "center",
-    gap: 12,
+
+  gpsMessage: {
+    color: "#FFFFFF",
+    fontFamily: "Poppins_500Medium",
+    fontSize: 11,
+    textAlign: "center",
+    marginTop: 12,
+    marginBottom: 12,
   },
-  action: {
-    minHeight: 46,
-    borderRadius: 14,
-    backgroundColor: "#547E9D",
-    alignItems: "center",
-    justifyContent: "center",
-    padding: 12,
-  },
-  secondary: {
-    minHeight: 44,
-    justifyContent: "center",
-    alignItems: "center",
-    padding: 8,
-  },
-  actionText: {
-    color: colors.text,
-    fontFamily: fonts.medium,
-    fontSize: 13,
-  },
-  disabled: {
-    opacity: 0.5,
-  },
-  footer: {
+
+  activityRow: {
+    flexDirection: "row",
     gap: 10,
-    paddingTop: 6,
+    marginBottom: 14,
+  },
+
+  activityChoice: {
+    flex: 1,
+    paddingVertical: 10,
+    borderRadius: 12,
+    backgroundColor: "rgba(255,255,255,0.45)",
+    alignItems: "center",
+    borderWidth: 1,
+    borderColor: "rgba(18,59,104,0.30)",
+  },
+
+  activitySelected: {
+    backgroundColor: "rgba(18,59,104,0.85)",
+  },
+
+  activityText: {
+    color: "#FFFFFF",
+    fontFamily: "Poppins_600SemiBold",
+    fontSize: 12,
+  },
+
+  activityTextSelected: {
+    color: "#FFFFFF",
+  },
+
+  startButton: {
+    backgroundColor: GREEN,
+    borderRadius: 16,
+    paddingVertical: 15,
+    flexDirection: "row",
+    justifyContent: "center",
+    alignItems: "center",
+    gap: 8,
+  },
+
+  disabled: {
+    opacity: 0.6,
+  },
+
+  actionRow: {
+    flexDirection: "row",
+    gap: 10,
+  },
+
+  actionButton: {
+    flex: 1,
+    borderRadius: 14,
+    paddingVertical: 14,
+    flexDirection: "row",
+    justifyContent: "center",
+    alignItems: "center",
+    gap: 5,
+  },
+
+  pauseButton: {
+    backgroundColor: "#376A98",
+  },
+
+  finishButton: {
+    backgroundColor: "#B54A4A",
+  },
+
+  buttonText: {
+    color: "#FFFFFF",
+    fontFamily: "Poppins_600SemiBold",
+    fontSize: 12,
   },
 });
