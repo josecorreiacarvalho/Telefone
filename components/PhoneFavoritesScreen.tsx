@@ -801,7 +801,7 @@ const styles = StyleSheet.create({
   },
   overlay: {
     flex: 1,
-    backgroundColor: "rgba(0,0,0,0.55)",
+    backgroundColor: "rgba(0,0,0,0.28)",
     justifyContent: "center",
   },
   modalSafe: {
@@ -817,7 +817,7 @@ const styles = StyleSheet.create({
     borderRadius: 22,
     borderWidth: 1,
     borderColor: colors.border,
-    backgroundColor: "#354958",
+    backgroundColor: "rgba(53,73,88,0.86)",
     overflow: "hidden",
   },
   modalHeader: {

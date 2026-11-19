@@ -1,7 +1,6 @@
 import { useCallback, useMemo, useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
   FlatList,
   Linking,
   Pressable,
@@ -18,57 +17,84 @@ import { colors, fonts } from "../../lib/theme";
 
 type ContactRow = { id: string; name: string; number: string };
 
+const PAGE_SIZE = 200;
+
 export default function ContactsScreen() {
   const [contacts, setContacts] = useState<ContactRow[]>([]);
   const [query, setQuery] = useState("");
   const [loading, setLoading] = useState(true);
   const [permissionDenied, setPermissionDenied] = useState(false);
+  const [loadError, setLoadError] = useState(false);
 
-  const loadContacts = useCallback(async () => {
+  const loadContacts = useCallback(async (isActive: () => boolean = () => true) => {
+    if (!isActive()) return;
     setLoading(true);
+    setLoadError(false);
+
     try {
-      const permission = await Contacts.getPermissionsAsync();
-      const status = permission.granted
-        ? permission
+      const currentPermission = await Contacts.getPermissionsAsync();
+      const permission = currentPermission.granted
+        ? currentPermission
         : await Contacts.requestPermissionsAsync();
-      if (!status.granted) {
+
+      if (!isActive()) return;
+
+      if (!permission.granted) {
         setPermissionDenied(true);
         setContacts([]);
         return;
       }
+
       setPermissionDenied(false);
-      const result = await Contacts.getContactsAsync({
-        fields: [Contacts.Fields.PhoneNumbers],
-        pageSize: 0,
-      });
       const items: ContactRow[] = [];
-      for (const contact of result.data) {
-        const numbers = contact.phoneNumbers ?? [];
-        for (let i = 0; i < numbers.length; i++) {
-          const number = numbers[i].number?.trim();
-          if (number)
-            items.push({
-              id: `${contact.id}-${i}`,
-              name: contact.name?.trim() || "Sem nome",
-              number,
-            });
+      let pageOffset = 0;
+      let hasNextPage = true;
+
+      while (hasNextPage && isActive()) {
+        const result = await Contacts.getContactsAsync({
+          fields: [Contacts.Fields.PhoneNumbers],
+          pageSize: PAGE_SIZE,
+          pageOffset,
+        });
+
+        for (const contact of result.data) {
+          const numbers = contact.phoneNumbers ?? [];
+          for (let i = 0; i < numbers.length; i++) {
+            const number = numbers[i].number?.trim();
+            if (number) {
+              items.push({
+                id: `${contact.id}-${i}`,
+                name: contact.name?.trim() || "Sem nome",
+                number,
+              });
+            }
+          }
         }
+
+        pageOffset += result.data.length;
+        hasNextPage = result.hasNextPage && result.data.length > 0;
       }
+
+      if (!isActive()) return;
       items.sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
       setContacts(items);
-    } catch {
-      Alert.alert(
-        "Contatos",
-        "Não foi possível carregar os contatos do celular.",
-      );
+    } catch (error) {
+      console.error("Erro ao carregar contatos:", error);
+      if (!isActive()) return;
+      setContacts([]);
+      setLoadError(true);
     } finally {
-      setLoading(false);
+      if (isActive()) setLoading(false);
     }
   }, []);
 
   useFocusEffect(
     useCallback(() => {
-      void loadContacts();
+      let active = true;
+      void loadContacts(() => active);
+      return () => {
+        active = false;
+      };
     }, [loadContacts]),
   );
 
@@ -105,6 +131,7 @@ export default function ContactsScreen() {
           />
         </View>
       </View>
+
       {loading ? (
         <View style={styles.center}>
           <ActivityIndicator color={colors.accent} size="large" />
@@ -112,16 +139,41 @@ export default function ContactsScreen() {
         </View>
       ) : permissionDenied ? (
         <View style={styles.center}>
-          <Ionicons name="people-outline" size={40} color={colors.accent} />
-          <Text style={styles.body}>
-            Autorize o acesso aos contatos para mostrar sua agenda.
-          </Text>
-          <Pressable style={styles.action} onPress={() => void loadContacts()}>
-            <Text style={styles.actionText}>Autorizar contatos</Text>
-          </Pressable>
-          <Pressable onPress={() => void Linking.openSettings()}>
-            <Text style={styles.link}>Abrir configurações do Android</Text>
-          </Pressable>
+          <View style={styles.messageCard}>
+            <Ionicons name="people-outline" size={34} color={colors.accent} />
+            <Text style={styles.messageTitle}>Acesso aos contatos</Text>
+            <Text style={styles.messageBody}>
+              Autorize o acesso aos contatos para mostrar sua agenda.
+            </Text>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => void loadContacts()}
+              style={({ pressed }) => [styles.action, pressed && styles.pressed]}
+            >
+              <Text style={styles.actionText}>Autorizar contatos</Text>
+            </Pressable>
+            <Pressable onPress={() => void Linking.openSettings()}>
+              <Text style={styles.link}>Abrir configurações do Android</Text>
+            </Pressable>
+          </View>
+        </View>
+      ) : loadError ? (
+        <View style={styles.center}>
+          <View style={styles.messageCard}>
+            <Ionicons name="alert-circle-outline" size={34} color={colors.accent} />
+            <Text style={styles.messageTitle}>Não foi possível carregar os contatos</Text>
+            <Text style={styles.messageBody}>
+              Não conseguimos ler a agenda do celular. Tente novamente.
+            </Text>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => void loadContacts()}
+              style={({ pressed }) => [styles.action, pressed && styles.pressed]}
+            >
+              <Ionicons name="refresh-outline" size={19} color="#FFFFFF" />
+              <Text style={styles.actionText}>Tentar novamente</Text>
+            </Pressable>
+          </View>
         </View>
       ) : (
         <FlatList
@@ -141,25 +193,17 @@ export default function ContactsScreen() {
           renderItem={({ item }) => (
             <View style={styles.contactCard}>
               <View style={styles.avatar}>
-                <Ionicons
-                  name="person-outline"
-                  size={23}
-                  color={colors.accent}
-                />
+                <Ionicons name="person-outline" size={23} color={colors.accent} />
               </View>
               <View style={styles.contactInfo}>
-                <Text style={styles.name} numberOfLines={1}>
-                  {item.name}
-                </Text>
-                <Text style={styles.body} numberOfLines={1}>
-                  {item.number}
-                </Text>
+                <Text style={styles.name} numberOfLines={1}>{item.name}</Text>
+                <Text style={styles.body} numberOfLines={1}>{item.number}</Text>
               </View>
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={`Ligar para ${item.name}`}
                 onPress={() => openDialer(item.number)}
-                style={styles.callButton}
+                style={({ pressed }) => [styles.callButton, pressed && styles.pressed]}
               >
                 <Ionicons name="call-outline" size={22} color="#FFFFFF" />
               </Pressable>
@@ -225,6 +269,7 @@ const styles = StyleSheet.create({
     width: "100%",
     maxWidth: 600,
     alignSelf: "center",
+    flexGrow: 1,
   },
   contactCard: {
     flexDirection: "row",
@@ -260,13 +305,48 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  center: { padding: 26, alignItems: "center", gap: 14 },
+  center: {
+    padding: 26,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 14,
+    flexGrow: 1,
+  },
+  messageCard: {
+    width: "100%",
+    maxWidth: 440,
+    padding: 24,
+    gap: 16,
+    borderRadius: 22,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: "rgba(35, 53, 71, 0.92)",
+    alignItems: "center",
+  },
+  messageTitle: {
+    color: "#FFFFFF",
+    fontFamily: fonts.semibold,
+    fontSize: 18,
+    textAlign: "center",
+  },
+  messageBody: {
+    color: "#D3DFEA",
+    fontFamily: fonts.regular,
+    fontSize: 14,
+    lineHeight: 22,
+    textAlign: "center",
+  },
   action: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
     paddingHorizontal: 20,
     paddingVertical: 13,
     borderRadius: 14,
     backgroundColor: "#547E9D",
   },
   actionText: { color: "#FFFFFF", fontFamily: fonts.medium },
-  link: { color: colors.accent, fontFamily: fonts.medium, padding: 8 },
+  link: { color: "#BAE6FD", fontFamily: fonts.medium, padding: 8 },
+  pressed: { opacity: 0.75 },
 });
