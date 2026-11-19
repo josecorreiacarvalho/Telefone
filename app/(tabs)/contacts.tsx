@@ -12,12 +12,11 @@ import {
 import { useFocusEffect, router } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import * as Contacts from "expo-contacts";
+import { getPermissionsAsync, requestPermissionsAsync } from "expo-contacts";
+import { loadContacts as readAgenda, matchesContact, type ContactItem } from "../../lib/contacts";
 import { colors, fonts } from "../../lib/theme";
 
 type ContactRow = { id: string; name: string; number: string };
-
-const PAGE_SIZE = 200;
 
 export default function ContactsScreen() {
   const [contacts, setContacts] = useState<ContactRow[]>([]);
@@ -32,10 +31,10 @@ export default function ContactsScreen() {
     setLoadError(false);
 
     try {
-      const currentPermission = await Contacts.getPermissionsAsync();
+      const currentPermission = await getPermissionsAsync();
       const permission = currentPermission.granted
         ? currentPermission
-        : await Contacts.requestPermissionsAsync();
+        : await requestPermissionsAsync();
 
       if (!isActive()) return;
 
@@ -46,34 +45,15 @@ export default function ContactsScreen() {
       }
 
       setPermissionDenied(false);
-      const items: ContactRow[] = [];
-      let pageOffset = 0;
-      let hasNextPage = true;
-
-      while (hasNextPage && isActive()) {
-        const result = await Contacts.getContactsAsync({
-          fields: [Contacts.Fields.PhoneNumbers],
-          pageSize: PAGE_SIZE,
-          pageOffset,
-        });
-
-        for (const contact of result.data) {
-          const numbers = contact.phoneNumbers ?? [];
-          for (let i = 0; i < numbers.length; i++) {
-            const number = numbers[i].number?.trim();
-            if (number) {
-              items.push({
-                id: `${contact.id}-${i}`,
-                name: contact.name?.trim() || "Sem nome",
-                number,
-              });
-            }
-          }
-        }
-
-        pageOffset += result.data.length;
-        hasNextPage = result.hasNextPage && result.data.length > 0;
-      }
+      // Usa a mesma leitura de agenda que já funciona em Favoritos.
+      const agenda = await readAgenda(isActive);
+      const items: ContactRow[] = agenda.flatMap((contact: ContactItem) =>
+        contact.phones.map((phone, index) => ({
+          id: `${contact.id}-${index}`,
+          name: contact.name,
+          number: phone.number,
+        })),
+      );
 
       if (!isActive()) return;
       items.sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
