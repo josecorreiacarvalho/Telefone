@@ -14,8 +14,22 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Image } from "expo-image";
 import { getPermissionsAsync, requestPermissionsAsync } from "expo-contacts";
-import { loadContacts as readAgenda, initials, type ContactItem } from "../../lib/contacts";
+import { loadContacts as readAgenda, initials } from "../../lib/contacts";
 import { colors, fonts } from "../../lib/theme";
+
+// Compara o mesmo telefone brasileiro com +55 ou com prefixo de operadora
+// (por exemplo, 01531... e +55 31...). Não altera o número usado na chamada.
+function phoneKey(value: string): string {
+  let digits = value.replace(/\D/g, "");
+  if (digits.startsWith("0055") && [14, 15].includes(digits.length)) {
+    digits = digits.slice(4);
+  } else if (digits.startsWith("55") && [12, 13].includes(digits.length)) {
+    digits = digits.slice(2);
+  } else if (digits.startsWith("0") && [13, 14].includes(digits.length)) {
+    digits = digits.slice(3);
+  }
+  return digits;
+}
 
 type ContactRow = {
   id: string;
@@ -71,14 +85,32 @@ export default function ContactsScreen() {
       setPermissionDenied(false);
       // Usa a mesma leitura de agenda que já funciona em Favoritos.
       const agenda = await readAgenda(isActive);
-      const items: ContactRow[] = agenda.flatMap((contact: ContactItem) =>
-        contact.phones.map((phone, index) => ({
-          id: `${contact.id}-${index}`,
-          name: contact.name,
-          number: phone.number,
-          image: contact.image,
-        })),
-      );
+      // Agrupa telefones equivalentes de um mesmo nome, mesmo quando
+      // existem registros duplicados na agenda do Android.
+      const unique = new Map<string, ContactRow>();
+      for (const contact of agenda) {
+        for (const phone of contact.phones) {
+          const number = phone.number.trim();
+          if (!number) continue;
+          const key = `${contact.name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLocaleLowerCase("pt-BR")}::${phoneKey(number)}`;
+          const existing = unique.get(key);
+          if (!existing) {
+            unique.set(key, {
+              id: `${contact.id}-${unique.size}`,
+              name: contact.name,
+              number,
+              image: contact.image,
+            });
+          } else {
+            // Mantém a foto disponível e prefere o número internacional legível.
+            if (!existing.image && contact.image) existing.image = contact.image;
+            if (!existing.number.trim().startsWith("+") && number.startsWith("+")) {
+              existing.number = number;
+            }
+          }
+        }
+      }
+      const items = [...unique.values()];
 
       if (!isActive()) return;
       items.sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
