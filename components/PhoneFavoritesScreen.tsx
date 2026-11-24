@@ -67,7 +67,7 @@ export function PhoneFavoritesScreen({
 }) {
   const scrollKey = favoritesOnly ? "favorites" : "contacts";
   const listRef = useRef<FlatList<ContactItem>>(null);
-  const pendingOffset = useRef<number | null>(scrollPositions[scrollKey]);
+  const pendingOffset = useRef<number | null>(favoritesOnly ? scrollPositions[scrollKey] : 0);
   const viewportHeight = useRef(0);
   const contentHeight = useRef(0);
   const restoreScroll = () => {
@@ -100,6 +100,21 @@ export function PhoneFavoritesScreen({
   const [waNumber, setWaNumber] = useState<string | null>(null);
   const [opening, setOpening] = useState(false);
   const openingLock = useRef(false);
+
+  // Contatos sempre retorna ao início ao receber foco.
+  // Favoritos mantém o comportamento anterior.
+  useFocusEffect(
+    useCallback(() => {
+      if (favoritesOnly) return;
+      scrollPositions.contacts = 0;
+      pendingOffset.current = 0;
+      listRef.current?.scrollToOffset({ offset: 0, animated: false });
+      const frame = requestAnimationFrame(() => {
+        listRef.current?.scrollToOffset({ offset: 0, animated: false });
+      });
+      return () => cancelAnimationFrame(frame);
+    }, [favoritesOnly]),
+  );
 
   useFocusEffect(
     useCallback(() => {
@@ -416,7 +431,7 @@ export function PhoneFavoritesScreen({
             restoreScroll();
           }}
           onScroll={(event) => {
-            if (pendingOffset.current === null && !query.trim()) {
+            if (favoritesOnly && pendingOffset.current === null && !query.trim()) {
               scrollPositions[scrollKey] = Math.max(0, event.nativeEvent.contentOffset.y);
             }
           }}
