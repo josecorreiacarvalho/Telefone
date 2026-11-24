@@ -98,7 +98,7 @@ export default function CustomAlert({ alert, onClose }: Props) {
 const styles = StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: "rgba(0,0,0,0.15)",
+    backgroundColor: "rgba(0,0,0,0.50)",
     justifyContent: "center",
     alignItems: "center",
     padding: 24,
@@ -111,7 +111,7 @@ const styles = StyleSheet.create({
     borderRadius: 24,
     borderWidth: 1,
     borderColor: "rgba(186,230,253,0.40)",
-    backgroundColor: "rgba(12,24,38,0.30)",
+    backgroundColor: "rgba(12,24,38,0.85)",
     alignItems: "center",
     gap: 14,
   },
