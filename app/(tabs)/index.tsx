@@ -13,6 +13,7 @@ import {
 import { useFocusEffect, router } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import Ionicons from "@expo/vector-icons/Ionicons";
+import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import {
   placePhoneCall,
   phoneHistory,
@@ -349,6 +350,13 @@ export default function RecentScreen() {
                 ? "Número privado"
                 : "Número desconhecido");
             const missed = item.type === 3;
+            const callColor = missed || item.type === 5
+              ? "#F87171"
+              : item.type === 1 ? "#86EFAC" : colors.accent;
+            const callIcon = missed || item.type === 5
+              ? "phone-missed"
+              : item.type === 2 ? "phone-outgoing"
+              : item.type === 1 ? "phone-incoming" : "phone";
             const duration = formatCallDuration(item.duration);
             const date =
               Number.isFinite(item.date) && item.date > 0
@@ -357,19 +365,7 @@ export default function RecentScreen() {
             return (
               <View style={styles.callCard}>
                 <View style={styles.callIcon}>
-                  <Ionicons
-                    name={
-                      missed
-                        ? "close-outline"
-                        : item.type === 2
-                          ? "arrow-up-outline"
-                          : item.type === 1
-                            ? "arrow-down-outline"
-                            : "call-outline"
-                    }
-                    size={23}
-                    color={missed ? "#FDA4AF" : colors.accent}
-                  />
+                  <MaterialCommunityIcons name={callIcon} size={23} color={callColor} />
                 </View>
                 <View style={styles.flex}>
                   <Text style={styles.name} numberOfLines={2}>
@@ -378,34 +374,38 @@ export default function RecentScreen() {
                   {item.name && item.number && item.name !== item.number && (
                     <Text style={styles.body}>{item.number}</Text>
                   )}
-                  <Text style={[styles.meta, missed && styles.missed]}>
-                    {describeCall(item.type)} · {date}
-                    {duration ? ` · ${duration}` : ""}
+                  <Text style={[styles.meta, { color: callColor }]}>
+                    {item.type === 1 ? "Chamada recebida" : item.type === 2 ? "Chamada feita" : item.type === 3 ? "Chamada perdida" : describeCall(item.type)}
                   </Text>
+                  <Text style={styles.dateMeta}>{date}</Text>
+                  <View style={styles.durationRow}>
+                    <Ionicons name="time-outline" size={13} color={colors.accent} />
+                    <Text style={styles.durationText}>
+                      {duration || (missed || item.type === 5 ? "Não atendida" : item.duration === 0 ? "0 s" : "Indisponível")}
+                    </Text>
+                  </View>
                 </View>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={`Excluir chamada de ${title}`}
-                  disabled={requesting}
-                  onPress={() => confirmDelete(item.id)}
-                  style={[styles.iconButton, requesting && styles.disabled]}
-                >
-                  <Ionicons name="trash-outline" size={20} color="#FDA4AF" />
-                </Pressable>
-                {number && (
+                <View style={styles.callActions}>
+                  {number && (
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={`Ligar para ${title}`}
+                      onPress={() => void dial(number)}
+                      style={styles.iconButton}
+                    >
+                      <Ionicons name="call-outline" size={21} color={colors.accent} />
+                    </Pressable>
+                  )}
                   <Pressable
                     accessibilityRole="button"
-                    accessibilityLabel={`Abrir ${title} no discador`}
-                    onPress={() => void dial(number)}
-                    style={styles.iconButton}
+                    accessibilityLabel={`Excluir chamada de ${title}`}
+                    disabled={requesting}
+                    onPress={() => confirmDelete(item.id)}
+                    style={[styles.iconButton, requesting && styles.disabled]}
                   >
-                    <Ionicons
-                      name="call-outline"
-                      size={21}
-                      color={colors.accent}
-                    />
+                    <Ionicons name="trash-outline" size={21} color="#FF4545" />
                   </Pressable>
-                )}
+                </View>
               </View>
             );
           }}
@@ -491,7 +491,7 @@ const styles = StyleSheet.create({
   callCard: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 12,
+    gap: 8,
     padding: 13,
     borderRadius: 20,
     borderWidth: 1,
@@ -524,7 +524,29 @@ const styles = StyleSheet.create({
     marginTop: 5,
     lineHeight: 17,
   },
-  missed: { color: "#FDA4AF" },
+  dateMeta: {
+    color: colors.muted,
+    fontFamily: fonts.regular,
+    fontSize: 11,
+    lineHeight: 17,
+  },
+  durationRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    marginTop: 3,
+  },
+  durationText: {
+    flexShrink: 1,
+    color: colors.accent,
+    fontFamily: fonts.medium,
+    fontSize: 11,
+  },
+  callActions: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
   empty: {
     padding: 24,
     alignItems: "center",

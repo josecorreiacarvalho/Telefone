@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   AppState,
@@ -39,6 +39,9 @@ import {
   suggestWhatsAppNumber,
 } from "../lib/contactActions";
 
+// Posições mantidas somente durante a execução do aplicativo.
+const scrollPositions = { contacts: 0, favorites: 0 };
+
 function Avatar({ contact }: { contact: ContactItem }) {
   const [failed, setFailed] = useState<string | null>(null);
   return (
@@ -62,6 +65,21 @@ export function PhoneFavoritesScreen({
 }: {
   favoritesOnly?: boolean;
 }) {
+  const scrollKey = favoritesOnly ? "favorites" : "contacts";
+  const listRef = useRef<FlatList<ContactItem>>(null);
+  const pendingOffset = useRef<number | null>(scrollPositions[scrollKey]);
+  const viewportHeight = useRef(0);
+  const contentHeight = useRef(0);
+  const restoreScroll = () => {
+    const offset = pendingOffset.current;
+    if (offset === null || !listRef.current || viewportHeight.current <= 0 || contentHeight.current <= 0) return;
+    const maxOffset = Math.max(0, contentHeight.current - viewportHeight.current);
+    if (offset > maxOffset && busy) return;
+    const target = Math.min(offset, maxOffset);
+    pendingOffset.current = null;
+    listRef.current.scrollToOffset({ offset: target, animated: false });
+    scrollPositions[scrollKey] = target;
+  };
   const [alert, setAlert] = useState<AlertData | null>(null);
   const showAlert = (title: string, message: string) => setAlert({ title, message });
   const [contacts, setContacts] = useState<ContactItem[]>([]);
@@ -72,6 +90,7 @@ export function PhoneFavoritesScreen({
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [revision, setRevision] = useState(0);
+  const lastRevision = useRef(0);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const selected =
     contacts.find((contact) => contact.id === selectedId) ?? null;
@@ -85,6 +104,8 @@ export function PhoneFavoritesScreen({
   useFocusEffect(
     useCallback(() => {
       let active = true;
+      const manualRefresh = revision !== lastRevision.current;
+      lastRevision.current = revision;
       let ticket = revision;
       const read = async () => {
         if (favoriteLock.current) return;
@@ -99,7 +120,8 @@ export function PhoneFavoritesScreen({
           if (!valid()) return;
           setPermission(access);
           setError(null);
-          setBusy(true);
+          // Não ativa o indicador de atualização a cada troca de aba.
+          if (manualRefresh) setBusy(true);
           if (!access.granted) {
             setContacts([]);
             setSelectedId(null);
@@ -166,6 +188,9 @@ export function PhoneFavoritesScreen({
     [contacts, query, favoritesOnly],
   );
   const denied = permission !== null && !permission.granted;
+  useEffect(() => {
+    if (!busy && !query.trim()) restoreScroll();
+  }, [busy, filtered.length, query]);
 
   const closeContact = () => {
     setSelectedId(null);
@@ -381,6 +406,21 @@ export function PhoneFavoritesScreen({
         </View>
       ) : (
         <FlatList
+          ref={listRef}
+          onLayout={(event) => {
+            viewportHeight.current = event.nativeEvent.layout.height;
+            restoreScroll();
+          }}
+          onContentSizeChange={(_, height) => {
+            contentHeight.current = height;
+            restoreScroll();
+          }}
+          onScroll={(event) => {
+            if (pendingOffset.current === null && !query.trim()) {
+              scrollPositions[scrollKey] = Math.max(0, event.nativeEvent.contentOffset.y);
+            }
+          }}
+          scrollEventThrottle={16}
           data={filtered}
           keyExtractor={(item) => item.id}
           contentContainerStyle={styles.list}
@@ -391,7 +431,7 @@ export function PhoneFavoritesScreen({
           maxToRenderPerBatch={12}
           windowSize={7}
           refreshing={busy}
-          onRefresh={() => setRevision((value) => value + 1)}
+          onRefresh={() => { setBusy(true); setRevision((value) => value + 1); }}
           ListEmptyComponent={
             <View style={styles.empty}>
               <Ionicons name="people-outline" size={38} color={colors.accent} />
