@@ -543,9 +543,11 @@ const styles = StyleSheet.create({
     fontSize: 11,
   },
   callActions: {
-    flexDirection: "row",
+    flexDirection: "column",
     alignItems: "center",
-    gap: 6,
+    alignSelf: "stretch",
+    justifyContent: "space-between",
+    gap: 14,
   },
   empty: {
     padding: 24,
