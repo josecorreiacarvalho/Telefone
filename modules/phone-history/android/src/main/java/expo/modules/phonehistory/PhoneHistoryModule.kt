@@ -1,19 +1,32 @@
+
 package expo.modules.phonehistory
 
 import android.Manifest
 import android.content.pm.PackageManager
 import android.provider.CallLog.Calls
+import android.provider.BlockedNumberContract
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 
 class PhoneHistoryModule : Module() {
+
   override fun definition() = ModuleDefinition {
+
     Name("PhoneHistory")
+
     AsyncFunction("placeCallIfDefault") { number: String ->
-      val context = appContext.reactContext ?: throw IllegalStateException("Android indisponível.")
-      val telecom = context.getSystemService(android.telecom.TelecomManager::class.java)
+      val context = appContext.reactContext
+        ?: throw IllegalStateException("Android indisponível.")
+
+      val telecom = context.getSystemService(
+        android.telecom.TelecomManager::class.java
+      )
+
       if (telecom.defaultDialerPackage == context.packageName) {
-        telecom.placeCall(android.net.Uri.fromParts("tel", number, null), android.os.Bundle())
+        telecom.placeCall(
+          android.net.Uri.fromParts("tel", number, null),
+          android.os.Bundle()
+        )
         true
       } else {
         false
@@ -21,65 +34,214 @@ class PhoneHistoryModule : Module() {
     }
 
     AsyncFunction("requestDefaultDialer") {
-      val activity = appContext.currentActivity ?: throw IllegalStateException("Abra o Telefone.")
-      val roles = activity.getSystemService(android.app.role.RoleManager::class.java)
-      if (!roles.isRoleAvailable(android.app.role.RoleManager.ROLE_DIALER)) {
-        throw IllegalStateException("Discador padrão indisponível.")
+      val activity = appContext.currentActivity
+        ?: throw IllegalStateException("Abra o Telefone.")
+
+      val roles = activity.getSystemService(
+        android.app.role.RoleManager::class.java
+      )
+
+      if (!roles.isRoleAvailable(
+          android.app.role.RoleManager.ROLE_DIALER
+        )) {
+        throw IllegalStateException(
+          "Discador padrão indisponível."
+        )
       }
-      if (!roles.isRoleHeld(android.app.role.RoleManager.ROLE_DIALER)) {
-        activity.startActivityForResult(roles.createRequestRoleIntent(android.app.role.RoleManager.ROLE_DIALER), 710)
+
+      if (!roles.isRoleHeld(
+          android.app.role.RoleManager.ROLE_DIALER
+        )) {
+        activity.startActivityForResult(
+          roles.createRequestRoleIntent(
+            android.app.role.RoleManager.ROLE_DIALER
+          ),
+          710
+        )
       }
     }.runOnQueue(expo.modules.kotlin.functions.Queues.MAIN)
 
     AsyncFunction("deleteCalls") { id: String? ->
-      val context = appContext.reactContext ?: throw IllegalStateException("Android indisponível.")
-      if (context.checkSelfPermission(Manifest.permission.WRITE_CALL_LOG) != PackageManager.PERMISSION_GRANTED) {
-        throw SecurityException("Autorize a alteração do histórico.")
+      val context = appContext.reactContext
+        ?: throw IllegalStateException("Android indisponível.")
+
+      if (context.checkSelfPermission(
+          Manifest.permission.WRITE_CALL_LOG
+        ) != PackageManager.PERMISSION_GRANTED) {
+        throw SecurityException(
+          "Autorize a alteração do histórico."
+        )
       }
-      require(id == null || id.toLongOrNull() != null) { "Chamada inválida." }
-      val selection = id?.let { "${Calls._ID} = ?" }
-      context.contentResolver.delete(Calls.CONTENT_URI, selection, id?.let { arrayOf(it) })
+
+      require(id == null || id.toLongOrNull() != null) {
+        "Chamada inválida."
+      }
+
+      val selection = id?.let {
+        "${Calls._ID} = ?"
+      }
+
+      context.contentResolver.delete(
+        Calls.CONTENT_URI,
+        selection,
+        id?.let { arrayOf(it) }
+      )
     }
-    AsyncFunction("getPage") { beforeDate: Double?, beforeId: String? ->
-      val context = appContext.reactContext ?: throw IllegalStateException("Android indisponível.")
-      if (context.checkSelfPermission(Manifest.permission.READ_CALL_LOG) != PackageManager.PERMISSION_GRANTED) {
-        throw SecurityException("Autorize o acesso ao histórico de chamadas.")
+
+    AsyncFunction("getPage") {
+      beforeDate: Double?, beforeId: String? ->
+
+      val context = appContext.reactContext
+        ?: throw IllegalStateException("Android indisponível.")
+
+      if (context.checkSelfPermission(
+          Manifest.permission.READ_CALL_LOG
+        ) != PackageManager.PERMISSION_GRANTED) {
+        throw SecurityException(
+          "Autorize o acesso ao histórico de chamadas."
+        )
       }
+
       val limit = 50
-      val columns = arrayOf(Calls._ID, Calls.NUMBER, Calls.CACHED_NAME, Calls.DATE, Calls.DURATION, Calls.TYPE, Calls.NUMBER_PRESENTATION)
-      val uri = Calls.CONTENT_URI.buildUpon().appendQueryParameter(Calls.LIMIT_PARAM_KEY, (limit + 1).toString()).build()
-      val selection: String?
-      val args: Array<String>?
+
+      val columns = arrayOf(
+        Calls._ID,
+        Calls.NUMBER,
+        Calls.CACHED_NAME,
+        Calls.DATE,
+        Calls.DURATION,
+        Calls.TYPE,
+        Calls.NUMBER_PRESENTATION
+      )
+
+      val selection: String
+      val args: Array<String>
+
       if (beforeDate == null && beforeId == null) {
-        selection = null
-        args = null
+
+        selection = "${Calls.TYPE} != ?"
+
+        args = arrayOf(
+          Calls.BLOCKED_TYPE.toString()
+        )
+
       } else {
-        require(beforeDate != null && beforeDate.isFinite() && beforeDate >= 0 && beforeId?.toLongOrNull() != null) { "Página inválida." }
+
+        require(
+          beforeDate != null &&
+          beforeDate.isFinite() &&
+          beforeDate >= 0 &&
+          beforeId?.toLongOrNull() != null
+        ) {
+          "Página inválida."
+        }
+
         val date = beforeDate.toLong().toString()
-        selection = "(${Calls.DATE} < ? OR (${Calls.DATE} = ? AND ${Calls._ID} < ?))"
-        args = arrayOf(date, date, requireNotNull(beforeId))
+
+        selection =
+          "${Calls.TYPE} != ? AND " +
+          "(${Calls.DATE} < ? OR " +
+          "(${Calls.DATE} = ? AND ${Calls._ID} < ?))"
+
+        args = arrayOf(
+          Calls.BLOCKED_TYPE.toString(),
+          date,
+          date,
+          requireNotNull(beforeId)
+        )
       }
-      val items = ArrayList<Map<String, Any?>>(limit + 1)
-      val cursor = context.contentResolver.query(uri, columns, selection, args, "${Calls.DATE} DESC, ${Calls._ID} DESC")
-        ?: throw IllegalStateException("O Android não retornou o histórico.")
+
+      val items =
+        ArrayList<Map<String, Any?>>(limit + 1)
+
+      val blockedCache =
+        mutableMapOf<String, Boolean>()
+
+      val canCheckBlocked = try {
+        BlockedNumberContract.canCurrentUserBlockNumbers(
+          context
+        )
+      } catch (_: Exception) {
+        false
+      }
+
+      val cursor = context.contentResolver.query(
+        Calls.CONTENT_URI,
+        columns,
+        selection,
+        args,
+        "${Calls.DATE} DESC, ${Calls._ID} DESC"
+      ) ?: throw IllegalStateException(
+        "O Android não retornou o histórico."
+      )
+
       cursor.use {
+
         while (items.size <= limit && it.moveToNext()) {
+
           val rawNumber = it.getString(1)
-          val visible = it.getInt(6) == Calls.PRESENTATION_ALLOWED && rawNumber != "-1" && rawNumber != "-2" && rawNumber != "-3"
-          items.add(mapOf(
-            "id" to it.getString(0),
-            "number" to if (visible) rawNumber else null,
-            "name" to if (visible) it.getString(2) else null,
-            "date" to it.getLong(3).toDouble(),
-            "duration" to it.getLong(4).toDouble(),
-            "type" to it.getInt(5),
-            "presentation" to it.getInt(6)
-          ))
+
+          val visible =
+            it.getInt(6) == Calls.PRESENTATION_ALLOWED &&
+            rawNumber != "-1" &&
+            rawNumber != "-2" &&
+            rawNumber != "-3"
+
+          val isBlocked = if (
+            canCheckBlocked &&
+            visible &&
+            !rawNumber.isNullOrBlank()
+          ) {
+
+            blockedCache.getOrPut(rawNumber) {
+              try {
+                BlockedNumberContract.isBlocked(
+                  context,
+                  rawNumber
+                )
+              } catch (_: Exception) {
+                false
+              }
+            }
+
+          } else {
+            false
+          }
+
+          if (isBlocked) {
+            continue
+          }
+
+          items.add(
+            mapOf(
+              "id" to it.getString(0),
+              "number" to if (visible) rawNumber else null,
+              "name" to if (visible) it.getString(2) else null,
+              "date" to it.getLong(3).toDouble(),
+              "duration" to it.getLong(4).toDouble(),
+              "type" to it.getInt(5),
+              "presentation" to it.getInt(6)
+            )
+          )
         }
       }
+
       val page = items.take(limit)
       val last = page.lastOrNull()
-      mapOf("items" to page, "next" to if (items.size > limit && last != null) mapOf("date" to last["date"], "id" to last["id"]) else null)
+
+      mapOf(
+        "items" to page,
+        "next" to if (
+          items.size > limit && last != null
+        ) {
+          mapOf(
+            "date" to last["date"],
+            "id" to last["id"]
+          )
+        } else {
+          null
+        }
+      )
     }
   }
 }

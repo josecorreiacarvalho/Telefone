@@ -1,7 +1,6 @@
 import { useCallback, useRef, useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
   AppState,
   FlatList,
   Linking,
@@ -28,6 +27,8 @@ import {
 import { dialNumber } from "../../lib/contactActions";
 import { colors, fonts } from "../../lib/theme";
 
+import CustomAlert, { type AlertData, type AlertButton } from "../../components/CustomAlert";
+
 const permission = PermissionsAndroid.PERMISSIONS.READ_CALL_LOG;
 const dateFormat = new Intl.DateTimeFormat("pt-BR", {
   day: "2-digit",
@@ -38,6 +39,9 @@ const dateFormat = new Intl.DateTimeFormat("pt-BR", {
 });
 
 export default function RecentScreen() {
+  const [alert, setAlert] = useState<AlertData | null>(null);
+  const showAlert = (title: string, message: string, buttons?: AlertButton[]) =>
+    setAlert({ title, message, buttons });
   const [rows, setRows] = useState<CallEntry[]>([]);
   const [next, setNext] = useState<CallCursor | null>(null);
   const [allowed, setAllowed] = useState<boolean | null>(null);
@@ -119,7 +123,7 @@ export default function RecentScreen() {
       setBlocked(result === PermissionsAndroid.RESULTS.NEVER_ASK_AGAIN);
       await load();
     } catch {
-      Alert.alert(
+      showAlert(
         "Histórico",
         "Não foi possível solicitar a permissão nesta instalação.",
       );
@@ -130,7 +134,7 @@ export default function RecentScreen() {
   };
   const openSettings = () => {
     void Linking.openSettings().catch(() =>
-      Alert.alert(
+      showAlert(
         "Permissões",
         "Abra as configurações do app Telefone no Android.",
       ),
@@ -142,14 +146,14 @@ export default function RecentScreen() {
     try {
       await placePhoneCall(number);
     } catch {
-      Alert.alert("Ligar", "Não foi possível abrir o discador.");
+      showAlert("Ligar", "Não foi possível abrir o discador.");
     } finally {
       dialLock.current = false;
     }
   };
 
   const confirmDelete = (id: string | null) => {
-    Alert.alert(
+    showAlert(
       id === null ? "Limpar histórico?" : "Excluir chamada?",
       id === null
         ? "Todas as chamadas do histórico do Android serão excluídas."
@@ -174,7 +178,7 @@ export default function RecentScreen() {
         PermissionsAndroid.PERMISSIONS.WRITE_CALL_LOG,
       );
       if (result !== PermissionsAndroid.RESULTS.GRANTED) {
-        Alert.alert(
+        showAlert(
           "Histórico",
           "O Android não autorizou a exclusão de chamadas.",
         );
@@ -183,7 +187,7 @@ export default function RecentScreen() {
       await phoneHistory.deleteCalls(id);
       await load();
     } catch {
-      Alert.alert(
+      showAlert(
         "Histórico",
         "Não foi possível excluir do histórico do Android.",
       );
@@ -407,6 +411,7 @@ export default function RecentScreen() {
           }}
         />
       )}
+      <CustomAlert alert={alert} onClose={() => setAlert(null)} />
     </SafeAreaView>
   );
 }

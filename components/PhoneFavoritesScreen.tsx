@@ -1,7 +1,6 @@
 import { useCallback, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
   AppState,
   FlatList,
   Linking,
@@ -24,6 +23,8 @@ import {
   type ContactsPermissionResponse,
 } from "expo-contacts";
 import { colors, fonts } from "../lib/theme";
+import CustomAlert, { type AlertData } from "./CustomAlert";
+import { placePhoneCall } from "../modules/phone-history";
 import {
   initials,
   loadContacts,
@@ -61,6 +62,8 @@ export function PhoneFavoritesScreen({
 }: {
   favoritesOnly?: boolean;
 }) {
+  const [alert, setAlert] = useState<AlertData | null>(null);
+  const showAlert = (title: string, message: string) => setAlert({ title, message });
   const [contacts, setContacts] = useState<ContactItem[]>([]);
   const [permission, setPermission] =
     useState<ContactsPermissionResponse | null>(null);
@@ -137,7 +140,7 @@ export function PhoneFavoritesScreen({
       await requestPermissionsAsync();
       setRevision((value) => value + 1);
     } catch {
-      Alert.alert(
+      showAlert(
         "Contatos",
         "Não foi possível solicitar acesso. Tente novamente.",
       );
@@ -147,7 +150,7 @@ export function PhoneFavoritesScreen({
   };
   const openSettings = () => {
     void Linking.openSettings().catch(() =>
-      Alert.alert(
+      showAlert(
         "Contatos",
         "Abra as configurações do Android e confira a permissão de Contatos para este aplicativo.",
       ),
@@ -171,7 +174,7 @@ export function PhoneFavoritesScreen({
   const toggleFavorite = async () => {
     if (!selected || favoriteLock.current || busy) return;
     if (Platform.OS !== "android") {
-      Alert.alert(
+      showAlert(
         "Favoritos",
         "A marcação de favoritos nesta versão está disponível no Android.",
       );
@@ -190,7 +193,7 @@ export function PhoneFavoritesScreen({
         ),
       );
     } catch {
-      Alert.alert(
+      showAlert(
         "Favoritos",
         "Não foi possível salvar o favorito. Confira a permissão de Contatos. Alguns contatos de contas ou diretórios podem ser somente leitura.",
       );
@@ -203,7 +206,7 @@ export function PhoneFavoritesScreen({
     if (openingLock.current) return;
     const number = dialNumber(phone);
     if (!number) {
-      Alert.alert(
+      showAlert(
         "Ligar",
         "Não foi possível reconhecer este número. Confira o telefone cadastrado, incluindo o DDD.",
       );
@@ -212,11 +215,12 @@ export function PhoneFavoritesScreen({
     openingLock.current = true;
     setOpening(true);
     try {
-      await Linking.openURL(`tel:${number}`);
+      await placePhoneCall(number);
+      closeContact();
     } catch {
-      Alert.alert(
+      showAlert(
         "Ligar",
-        "Não foi possível abrir o aplicativo Telefone neste aparelho.",
+        "Não foi possível iniciar a ligação. Confira se o Telefone está definido como discador padrão.",
       );
     } finally {
       openingLock.current = false;
@@ -227,7 +231,7 @@ export function PhoneFavoritesScreen({
     if (openingLock.current || waNumber === null) return;
     const number = internationalNumber(waNumber);
     if (!number) {
-      Alert.alert(
+      showAlert(
         "WhatsApp",
         "Digite o número completo com +, código do país e DDD. Exemplo: +55 28 99999-1234.",
       );
@@ -243,7 +247,7 @@ export function PhoneFavoritesScreen({
       }
       setWaNumber(null);
     } catch {
-      Alert.alert(
+      showAlert(
         "WhatsApp",
         "Não foi possível abrir a conversa. Confira se o WhatsApp está instalado e se o número possui uma conta.",
       );
@@ -606,6 +610,7 @@ export function PhoneFavoritesScreen({
           </SafeAreaView>
         </View>
       </Modal>
+      <CustomAlert alert={alert} onClose={() => setAlert(null)} />
     </SafeAreaView>
   );
 }
