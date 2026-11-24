@@ -1,7 +1,10 @@
 package expo.modules.phonehistory
 
 import android.app.Activity
+import android.content.Intent
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.telecom.CallAudioState
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
@@ -14,6 +17,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.FrameLayout
 import android.widget.ImageView
+import android.widget.ScrollView
 import android.view.View
 
 @Suppress("DEPRECATION")
@@ -22,30 +26,89 @@ class PhoneCallActivity : Activity() {
   private val audioButtons = mutableMapOf<Int, LinearLayout>()
   private val activeColor = 0xff0088cc.toInt()
   private val inactiveColor = 0xff425c76.toInt()
+  private var keypadOpen = false
+  private var digits = ""
+  private val handler = Handler(Looper.getMainLooper())
+  private val pending = java.util.ArrayDeque<Char>()
+  private var sending = false
+  private var toneCall: Call? = null
+
+  private fun stopTones() {
+    handler.removeCallbacksAndMessages(null)
+    pending.clear()
+    toneCall?.stopDtmfTone()
+    toneCall = null
+    sending = false
+  }
+
+  private fun sendNext() {
+    val current = call
+    if (current == null || current.state != Call.STATE_ACTIVE) { stopTones(); return }
+    val digit = pending.pollFirst() ?: run { sending = false; return }
+    sending = true
+    current.playDtmfTone(digit)
+    toneCall = current
+    handler.postDelayed({
+      toneCall?.stopDtmfTone()
+      toneCall = null
+      handler.postDelayed({ sendNext() }, 80L)
+    }, 150L)
+  }
 
   private val callback = object : Call.Callback() {
-    override fun onStateChanged(call: Call, state: Int) = runOnUiThread { render(call) }
-    override fun onCallDestroyed(call: Call) = runOnUiThread { finish() }
+    override fun onStateChanged(call: Call, state: Int) = runOnUiThread {
+      if (state != Call.STATE_ACTIVE) stopTones()
+      render(call)
+    }
+    override fun onDetailsChanged(call: Call, details: Call.Details) = runOnUiThread {
+      if (this@PhoneCallActivity.call === call) render(call)
+    }
+    override fun onCallDestroyed(call: Call) = runOnUiThread { stopTones(); finish() }
   }
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
     setShowWhenLocked(true)
     setTurnScreenOn(true)
+    keypadOpen = savedInstanceState?.getBoolean("keypadOpen") ?: intent.getBooleanExtra("showDialpad", false)
+    digits = savedInstanceState?.getString("digits").orEmpty()
+    bindCall(intent)
+  }
+
+  private fun bindCall(intent: Intent) {
     val current = PhoneCallReceiver.calls[intent.getIntExtra("callId", 0)]
     if (current == null) { finish(); return }
-    call = current
-    current.registerCallback(callback)
+    if (call !== current) {
+      stopTones()
+      call?.unregisterCallback(callback)
+      if (call != null) digits = ""
+      call = current
+      current.registerCallback(callback)
+    }
     render(current)
+  }
+
+  override fun onNewIntent(intent: Intent) {
+    super.onNewIntent(intent)
+    setIntent(intent)
+    if (intent.getBooleanExtra("showDialpad", false)) keypadOpen = true
+    bindCall(intent)
+  }
+
+  override fun onSaveInstanceState(outState: Bundle) {
+    outState.putBoolean("keypadOpen", keypadOpen)
+    outState.putString("digits", digits)
+    super.onSaveInstanceState(outState)
   }
 
   override fun onResume() {
     super.onResume()
     PhoneCallService.audioRouteListener = { runOnUiThread { updateAudioButtons() } }
-    updateAudioButtons()
+    call?.let { render(it) }
   }
 
   override fun onPause() {
+    stopTones()
     PhoneCallService.audioRouteListener = null
     super.onPause()
   }
@@ -54,34 +117,23 @@ class PhoneCallActivity : Activity() {
     if (current.state == Call.STATE_DISCONNECTED) { finish(); return }
     val ringing = current.state == Call.STATE_RINGING
     audioButtons.clear()
-
     val panel = LinearLayout(this).apply {
       orientation = LinearLayout.VERTICAL
       gravity = Gravity.CENTER_HORIZONTAL
       setPadding(dp(20), dp(28), dp(20), dp(24))
-      background = GradientDrawable(
-        GradientDrawable.Orientation.TOP_BOTTOM,
-        intArrayOf(0xff30465c.toInt(), 0xff101a26.toInt())
-      )
+      background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+        intArrayOf(0xff30465c.toInt(), 0xff101a26.toInt()))
     }
     window.statusBarColor = 0xff30465c.toInt()
     window.navigationBarColor = 0xff101a26.toInt()
-
     fun label(value: String, size: Float) = TextView(this).apply {
-      text = value
-      textSize = size
-      gravity = Gravity.CENTER
+      text = value; textSize = size; gravity = Gravity.CENTER
       setTextColor(0xffe5edf6.toInt())
     }
     fun space() = panel.addView(View(this), LinearLayout.LayoutParams(1, 0, 1f))
     fun button(title: String, color: Int, action: () -> Unit) = Button(this).apply {
-      text = title
-      isAllCaps = false
-      setTextColor(Color.WHITE)
-      background = GradientDrawable().apply {
-        cornerRadius = dp(28).toFloat()
-        setColor(color)
-      }
+      text = title; isAllCaps = false; setTextColor(Color.WHITE)
+      background = GradientDrawable().apply { cornerRadius = dp(28).toFloat(); setColor(color) }
       setOnClickListener { action() }
     }
     fun route(target: Int) {
@@ -92,136 +144,98 @@ class PhoneCallActivity : Activity() {
         return
       }
       service.setAudioRoute(target)
-      // A confirmação da mudança chega pelo PhoneCallService.
     }
-
     panel.addView(label(if (ringing) "CHAMADA RECEBIDA" else "CHAMADA EM ANDAMENTO", 14f))
     space()
     val number = current.details.handle?.schemeSpecificPart
-    val contact = number?.let { lookupContact(it) }
-    val portrait = FrameLayout(this).apply {
-      background = GradientDrawable().apply {
-        cornerRadius = dp(20).toFloat()
-        setColor(0xff344e69.toInt())
-        setStroke(dp(2), 0xffbdc9d5.toInt())
-      }
-      clipToOutline = true
-      setPadding(dp(2), dp(2), dp(2), dp(2))
-      addView(label("☎", 52f), FrameLayout.LayoutParams(-1, -1))
-      contact?.second?.let { photo ->
-        val image = ImageView(this@PhoneCallActivity).apply {
-          scaleType = ImageView.ScaleType.CENTER_CROP
-          setImageURI(photo)
+    val contact = PhoneContactLookup.find(this, current)
+    if (!keypadOpen || ringing) {
+      val portrait = FrameLayout(this).apply {
+        background = GradientDrawable().apply {
+          cornerRadius = dp(20).toFloat(); setColor(0xff344e69.toInt()); setStroke(dp(2), 0xffbdc9d5.toInt())
         }
-        if (image.drawable != null) addView(image, FrameLayout.LayoutParams(-1, -1))
+        clipToOutline = true; setPadding(dp(2), dp(2), dp(2), dp(2))
+        addView(label("☎", 52f), FrameLayout.LayoutParams(-1, -1))
+        contact?.second?.let { photo ->
+          val image = ImageView(this@PhoneCallActivity).apply { scaleType = ImageView.ScaleType.CENTER_CROP; try { setImageURI(photo) } catch (_: RuntimeException) { } }
+          if (image.drawable != null) addView(image, FrameLayout.LayoutParams(-1, -1))
+        }
       }
+      val cardWidth = (resources.configuration.screenHeightDp / 4).coerceIn(120, 204)
+      panel.addView(portrait, LinearLayout.LayoutParams(dp(cardWidth), dp(cardWidth * 4 / 3)).apply { bottomMargin = dp(16) })
     }
-    val cardWidth = (resources.configuration.screenHeightDp / 4).coerceIn(120, 204)
-    panel.addView(portrait, LinearLayout.LayoutParams(dp(cardWidth), dp(cardWidth * 4 / 3)).apply {
-      bottomMargin = dp(16)
-    })
-    contact?.first?.takeIf { it.isNotBlank() }?.let { panel.addView(label(it, 27f)) }
+    contact?.first?.takeIf { it.isNotBlank() }?.let { panel.addView(label(it, if (keypadOpen) 20f else 27f)) }
     panel.addView(label(number ?: "Número desconhecido", 22f))
     space()
-
     if (ringing) {
-      panel.addView(button("Atender", 0xff19744e.toInt()) {
-        current.answer(VideoProfile.STATE_AUDIO_ONLY)
-      }, LinearLayout.LayoutParams(dp(164), dp(56)).apply { bottomMargin = dp(16) })
+      panel.addView(button("Atender", 0xff19744e.toInt()) { current.answer(VideoProfile.STATE_AUDIO_ONLY) },
+        LinearLayout.LayoutParams(dp(164), dp(56)).apply { bottomMargin = dp(16) })
     } else {
-      val routes = LinearLayout(this).apply {
-        gravity = Gravity.CENTER
-        orientation = LinearLayout.HORIZONTAL
-      }
+      val routes = LinearLayout(this).apply { gravity = Gravity.CENTER; orientation = LinearLayout.HORIZONTAL }
       fun audioButton(title: String, symbol: String, target: Int, action: () -> Unit): LinearLayout {
         val box = LinearLayout(this).apply {
-          orientation = LinearLayout.VERTICAL
-          gravity = Gravity.CENTER
-          background = audioBackground(false)
-          isClickable = true
-          isFocusable = true
-          contentDescription = title
-          setOnClickListener { action() }
+          orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; background = audioBackground(false)
+          isClickable = true; isFocusable = true; contentDescription = title; setOnClickListener { action() }
         }
-        box.addView(TextView(this).apply {
-          text = symbol
-          textSize = 23f
-          gravity = Gravity.CENTER
-          setTextColor(Color.WHITE)
-          includeFontPadding = false
-        })
-        box.addView(TextView(this).apply {
-          text = title
-          textSize = 12f
-          gravity = Gravity.CENTER
-          setTextColor(Color.WHITE)
-        })
+        box.addView(label(symbol, 23f).apply { includeFontPadding = false })
+        box.addView(label(title, 12f))
         audioButtons[target] = box
         return box
       }
-      routes.addView(audioButton("Viva-voz", "🔊", CallAudioState.ROUTE_SPEAKER) {
-        route(CallAudioState.ROUTE_SPEAKER)
-      }, LinearLayout.LayoutParams(0, dp(72), 1f).apply { marginEnd = dp(8) })
-      routes.addView(audioButton("Bluetooth", "ᛒ", CallAudioState.ROUTE_BLUETOOTH) {
-        route(CallAudioState.ROUTE_BLUETOOTH)
-      }, LinearLayout.LayoutParams(0, dp(72), 1f).apply { marginEnd = dp(8) })
+      routes.addView(audioButton("Viva-voz", "🔊", CallAudioState.ROUTE_SPEAKER) { route(CallAudioState.ROUTE_SPEAKER) }, LinearLayout.LayoutParams(0, dp(72), 1f).apply { marginEnd = dp(8) })
+      routes.addView(audioButton("Bluetooth", "ᛒ", CallAudioState.ROUTE_BLUETOOTH) { route(CallAudioState.ROUTE_BLUETOOTH) }, LinearLayout.LayoutParams(0, dp(72), 1f).apply { marginEnd = dp(8) })
       routes.addView(audioButton("Telefone", "☎", CallAudioState.ROUTE_EARPIECE) {
         val supported = PhoneCallService.current?.callAudioState?.supportedRouteMask ?: 0
-        route(if ((supported and CallAudioState.ROUTE_WIRED_HEADSET) != 0)
-          CallAudioState.ROUTE_WIRED_HEADSET else CallAudioState.ROUTE_EARPIECE)
+        route(if ((supported and CallAudioState.ROUTE_WIRED_HEADSET) != 0) CallAudioState.ROUTE_WIRED_HEADSET else CallAudioState.ROUTE_EARPIECE)
       }, LinearLayout.LayoutParams(0, dp(72), 1f))
-      panel.addView(routes, LinearLayout.LayoutParams(-1, dp(72)).apply { bottomMargin = dp(24) })
+      panel.addView(routes, LinearLayout.LayoutParams(-1, dp(72)).apply { bottomMargin = dp(12) })
+      panel.addView(button(if (keypadOpen) "Ocultar teclado" else "Teclado", activeColor) {
+        keypadOpen = !keypadOpen
+        if (!keypadOpen) stopTones()
+        render(current)
+      }, LinearLayout.LayoutParams(-1, dp(48)).apply { bottomMargin = dp(8) })
+      if (keypadOpen) {
+        val display = label(digits.ifEmpty { "Digite uma opção" }, 20f).apply { maxLines = 2 }
+        panel.addView(display, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(6) })
+        if (current.state != Call.STATE_ACTIVE) panel.addView(label("Aguarde a conexão da chamada", 13f))
+        for (row in listOf("123", "456", "789", "*0#")) {
+          val keys = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+          for (digit in row) {
+            val key = button(digit.toString(), inactiveColor) {
+              if (current.state == Call.STATE_ACTIVE && pending.size < 32) {
+                digits = (digits + digit).takeLast(40)
+                display.text = digits
+                pending.addLast(digit)
+                if (!sending) sendNext()
+              }
+            }.apply { textSize = 25f; isEnabled = current.state == Call.STATE_ACTIVE; alpha = if (isEnabled) 1f else 0.5f }
+            keys.addView(key, LinearLayout.LayoutParams(0, dp(52), 1f).apply { setMargins(dp(3), dp(3), dp(3), dp(3)) })
+          }
+          panel.addView(keys, LinearLayout.LayoutParams(-1, -2))
+        }
+      }
     }
     panel.addView(button(if (ringing) "Recusar" else "Encerrar", 0xffb83247.toInt()) {
-      PhoneCallReceiver.end(current)
-    }.apply { textSize = 17f }, LinearLayout.LayoutParams(-1, dp(52)))
-    setContentView(panel)
+      stopTones(); PhoneCallReceiver.end(current)
+    }.apply { textSize = 17f }, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(8) })
+    setContentView(ScrollView(this).apply { isFillViewport = true; addView(panel) })
     updateAudioButtons()
   }
 
   private fun audioBackground(active: Boolean) = GradientDrawable().apply {
-    cornerRadius = dp(18).toFloat()
-    setColor(if (active) activeColor else inactiveColor)
+    cornerRadius = dp(18).toFloat(); setColor(if (active) activeColor else inactiveColor)
     if (active) setStroke(dp(2), 0xff53d8ff.toInt())
   }
-
   private fun updateAudioButtons() {
     val currentRoute = PhoneCallService.current?.callAudioState?.route ?: return
     audioButtons.forEach { (target, box) ->
-      val active = if (target == CallAudioState.ROUTE_EARPIECE)
-        currentRoute == CallAudioState.ROUTE_EARPIECE || currentRoute == CallAudioState.ROUTE_WIRED_HEADSET
-      else currentRoute == target
-      box.background = audioBackground(active)
-      box.isSelected = active
-      box.contentDescription = "${if (active) "Ativo: " else ""}${when (target) {
-        CallAudioState.ROUTE_SPEAKER -> "Viva-voz"
-        CallAudioState.ROUTE_BLUETOOTH -> "Bluetooth"
-        else -> "Telefone"
-      }}"
+      val active = if (target == CallAudioState.ROUTE_EARPIECE) currentRoute == CallAudioState.ROUTE_EARPIECE || currentRoute == CallAudioState.ROUTE_WIRED_HEADSET else currentRoute == target
+      box.background = audioBackground(active); box.isSelected = active
+      box.contentDescription = "${if (active) "Ativo: " else ""}${when (target) { CallAudioState.ROUTE_SPEAKER -> "Viva-voz"; CallAudioState.ROUTE_BLUETOOTH -> "Bluetooth"; else -> "Telefone" }}"
     }
   }
-
-  private var cachedNumber: String? = null
-  private var cachedContact: Pair<String, android.net.Uri?>? = null
-
-  private fun lookupContact(number: String): Pair<String, android.net.Uri?>? {
-    if (cachedNumber == number) return cachedContact
-    cachedNumber = number
-    val lookup = android.provider.ContactsContract.PhoneLookup.CONTENT_FILTER_URI
-    val uri = android.net.Uri.withAppendedPath(lookup, android.net.Uri.encode(number))
-    cachedContact = try {
-      contentResolver.query(uri, arrayOf("display_name", "photo_uri"), null, null, null)?.use {
-        if (it.moveToFirst()) Pair(it.getString(0).orEmpty(), it.getString(1)?.let { photo -> android.net.Uri.parse(photo) })
-        else null
-      }
-    } catch (_: SecurityException) { null }
-    return cachedContact
-  }
-
   private fun dp(value: Int) = (value * resources.displayMetrics.density + 0.5f).toInt()
-
   override fun onDestroy() {
-    call?.unregisterCallback(callback)
-    super.onDestroy()
+    stopTones(); call?.unregisterCallback(callback); super.onDestroy()
   }
 }
