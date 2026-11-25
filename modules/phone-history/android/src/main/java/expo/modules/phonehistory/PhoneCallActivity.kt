@@ -6,6 +6,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.telecom.CallAudioState
+import android.graphics.Typeface
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.widget.Toast
@@ -22,6 +23,17 @@ import android.view.View
 
 @Suppress("DEPRECATION")
 class PhoneCallActivity : Activity() {
+  private fun loadPoppins(name: String): Typeface {
+    return try {
+      Typeface.createFromAsset(assets, "fonts/$name.ttf")
+    } catch (_: RuntimeException) {
+      Typeface.DEFAULT
+    }
+  }
+  private val poppinsRegular by lazy { loadPoppins("Poppins_400Regular") }
+  private val poppinsMedium by lazy { loadPoppins("Poppins_500Medium") }
+  private val poppinsSemiBold by lazy { loadPoppins("Poppins_600SemiBold") }
+
   private var call: Call? = null
   private val audioButtons = mutableMapOf<Int, LinearLayout>()
   private val activeColor = 0xff0088cc.toInt()
@@ -126,13 +138,15 @@ class PhoneCallActivity : Activity() {
     }
     window.statusBarColor = 0xff30465c.toInt()
     window.navigationBarColor = 0xff101a26.toInt()
-    fun label(value: String, size: Float) = TextView(this).apply {
+    fun label(value: String, size: Float, font: Typeface = poppinsRegular) = TextView(this).apply {
       text = value; textSize = size; gravity = Gravity.CENTER
+      typeface = font
       setTextColor(0xffe5edf6.toInt())
     }
     fun space() = panel.addView(View(this), LinearLayout.LayoutParams(1, 0, 1f))
     fun button(title: String, color: Int, action: () -> Unit) = Button(this).apply {
       text = title; isAllCaps = false; setTextColor(Color.WHITE)
+      typeface = poppinsMedium
       background = GradientDrawable().apply { cornerRadius = dp(28).toFloat(); setColor(color) }
       setOnClickListener { action() }
     }
@@ -145,7 +159,7 @@ class PhoneCallActivity : Activity() {
       }
       service.setAudioRoute(target)
     }
-    panel.addView(label(if (ringing) "CHAMADA RECEBIDA" else "CHAMADA EM ANDAMENTO", 14f))
+    panel.addView(label(if (ringing) "CHAMADA RECEBIDA" else "CHAMADA EM ANDAMENTO", 14f, poppinsSemiBold))
     space()
     val number = current.details.handle?.schemeSpecificPart
     val contact = PhoneContactLookup.find(this, current)
@@ -155,7 +169,7 @@ class PhoneCallActivity : Activity() {
           cornerRadius = dp(20).toFloat(); setColor(0xff344e69.toInt()); setStroke(dp(2), 0xffbdc9d5.toInt())
         }
         clipToOutline = true; setPadding(dp(2), dp(2), dp(2), dp(2))
-        addView(label("☎", 52f), FrameLayout.LayoutParams(-1, -1))
+        addView(label("☎", 52f, Typeface.DEFAULT), FrameLayout.LayoutParams(-1, -1))
         contact?.second?.let { photo ->
           val image = ImageView(this@PhoneCallActivity).apply { scaleType = ImageView.ScaleType.CENTER_CROP; try { setImageURI(photo) } catch (_: RuntimeException) { } }
           if (image.drawable != null) addView(image, FrameLayout.LayoutParams(-1, -1))
@@ -164,8 +178,8 @@ class PhoneCallActivity : Activity() {
       val cardWidth = (resources.configuration.screenHeightDp / 4).coerceIn(120, 204)
       panel.addView(portrait, LinearLayout.LayoutParams(dp(cardWidth), dp(cardWidth * 4 / 3)).apply { bottomMargin = dp(16) })
     }
-    contact?.first?.takeIf { it.isNotBlank() }?.let { panel.addView(label(it, if (keypadOpen) 20f else 27f)) }
-    panel.addView(label(number ?: "Número desconhecido", 22f))
+    contact?.first?.takeIf { it.isNotBlank() }?.let { panel.addView(label(it, if (keypadOpen) 20f else 27f, poppinsSemiBold)) }
+    panel.addView(label(number ?: "Número desconhecido", 22f, poppinsMedium))
     space()
     if (ringing) {
       panel.addView(button("Atender", 0xff19744e.toInt()) { current.answer(VideoProfile.STATE_AUDIO_ONLY) },
@@ -177,7 +191,7 @@ class PhoneCallActivity : Activity() {
           orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; background = audioBackground(false)
           isClickable = true; isFocusable = true; contentDescription = title; setOnClickListener { action() }
         }
-        box.addView(label(symbol, 23f).apply { includeFontPadding = false })
+        box.addView(label(symbol, 23f, Typeface.DEFAULT).apply { includeFontPadding = false })
         box.addView(label(title, 12f))
         audioButtons[target] = box
         return box
