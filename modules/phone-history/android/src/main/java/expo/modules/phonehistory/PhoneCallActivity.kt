@@ -97,6 +97,12 @@ class PhoneCallActivity : Activity() {
       call = current
       current.registerCallback(callback)
     }
+    if (intent.action == "expo.modules.phonehistory.ANSWER_CALL") {
+      intent.action = null
+      if (current.state == Call.STATE_RINGING) {
+        current.answer(VideoProfile.STATE_AUDIO_ONLY)
+      }
+    }
     render(current)
   }
 
