@@ -14,6 +14,28 @@ class PhoneHistoryModule : Module() {
 
     Name("PhoneHistory")
 
+        AsyncFunction("canDrawOverlays") {
+      val context = appContext.reactContext
+        ?: throw IllegalStateException("Android indisponível.")
+
+      android.provider.Settings.canDrawOverlays(context)
+    }
+
+    AsyncFunction("requestOverlayPermission") {
+      val activity = appContext.currentActivity
+        ?: throw IllegalStateException("Abra o Telefone.")
+
+      if (!android.provider.Settings.canDrawOverlays(activity)) {
+
+        val intent = android.content.Intent(
+          android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+          android.net.Uri.parse("package:${activity.packageName}")
+        )
+
+        activity.startActivity(intent)
+      }
+    }.runOnQueue(expo.modules.kotlin.functions.Queues.MAIN)
+
     AsyncFunction("placeCallIfDefault") { number: String ->
       val context = appContext.reactContext
         ?: throw IllegalStateException("Android indisponível.")
