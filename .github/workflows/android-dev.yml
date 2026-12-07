@@ -1,0 +1,43 @@
+name: Gerar APK Telefone DEV
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Baixar projeto
+        uses: actions/checkout@v5
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Configurar Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Instalar dependências
+        run: npm ci --legacy-peer-deps
+
+      - name: Gerar projeto Android
+        run: npx expo prebuild --platform android --clean --no-install
+
+      - name: Permissão Gradle
+        run: chmod +x android/gradlew
+
+      - name: Gerar APK DEV
+        working-directory: android
+        run: ./gradlew assembleDebug --no-daemon
+
+      - name: Disponibilizar APK DEV
+        uses: actions/upload-artifact@v4
+        with:
+          name: Telefone-DEV
+          path: android/app/build/outputs/apk/debug/*.apk
