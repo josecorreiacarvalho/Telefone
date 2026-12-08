@@ -220,63 +220,7 @@ class PhoneCallActivity : Activity() {
         if (current.state != Call.STATE_ACTIVE) panel.addView(label("Aguarde a conexão da chamada", 13f))
         for (row in listOf("123", "456", "789", "*0#")) {
           val keys = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-         for (digit in row) {
-    val key = button(digit.toString(), inactiveColor) {
-        if (current.state == Call.STATE_ACTIVE && pending.size < 32) {
-            digits = (digits + digit).takeLast(40)
-            display.text = digits
-            pending.addLast(digit)
-            if (!sending) sendNext()
-        }
-    }.apply {
-        textSize = 25f
-        isEnabled = current.state == Call.STATE_ACTIVE
-        alpha = if (isEnabled) 1f else 0.5f
-
-        background = GradientDrawable(
-            GradientDrawable.Orientation.TOP_BOTTOM,
-            intArrayOf(
-                0xff657D94.toInt(),
-                0xff354E66.toInt(),
-                0xff23384D.toInt()
-            )
-        ).apply {
-            cornerRadius = dp(19).toFloat()
-            setStroke(dp(1), 0xff8CA8C0.toInt())
-        }
-
-        elevation = dp(5).toFloat()
-
-        isHapticFeedbackEnabled = true
-
-setOnTouchListener { view, event ->
-    if (event.action == android.view.MotionEvent.ACTION_DOWN && view.isEnabled) {
-        view.performHapticFeedback(
-            android.view.HapticFeedbackConstants.KEYBOARD_TAP
-        )
-    }
-    false
-}
-
-        isHapticFeedbackEnabled = true
-
-        setOnTouchListener { view, event ->
-            if (event.action == android.view.MotionEvent.ACTION_DOWN && view.isEnabled) {
-                view.performHapticFeedback(
-                    android.view.HapticFeedbackConstants.KEYBOARD_TAP
-                )
-            }
-            false
-        }
-    }
-
-    keys.addView(
-        key,
-        LinearLayout.LayoutParams(0, dp(52), 1f).apply {
-            setMargins(dp(3), dp(3), dp(3), dp(3))
-        }
-    )
-}
+          for (digit in row) {
             val key = button(digit.toString(), inactiveColor) {
               if (current.state == Call.STATE_ACTIVE && pending.size < 32) {
                 digits = (digits + digit).takeLast(40)
@@ -284,8 +228,29 @@ setOnTouchListener { view, event ->
                 pending.addLast(digit)
                 if (!sending) sendNext()
               }
-            }.apply { textSize = 25f; isEnabled = current.state == Call.STATE_ACTIVE; alpha = if (isEnabled) 1f else 0.5f }
-            keys.addView(key, LinearLayout.LayoutParams(0, dp(52), 1f).apply { setMargins(dp(3), dp(3), dp(3), dp(3)) })
+            }.apply {
+              textSize = 25f
+              isEnabled = current.state == Call.STATE_ACTIVE
+              alpha = if (isEnabled) 1f else 0.5f
+              background = GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(0xff657D94.toInt(), 0xff354E66.toInt(), 0xff23384D.toInt())
+              ).apply {
+                cornerRadius = dp(19).toFloat()
+                setStroke(dp(1), 0xff8CA8C0.toInt())
+              }
+              elevation = dp(5).toFloat()
+              isHapticFeedbackEnabled = true
+              setOnTouchListener { view, event ->
+                if (event.action == android.view.MotionEvent.ACTION_DOWN && view.isEnabled) {
+                  view.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
+                }
+                false
+              }
+            }
+            keys.addView(key, LinearLayout.LayoutParams(0, dp(52), 1f).apply {
+              setMargins(dp(3), dp(3), dp(3), dp(3))
+            })
           }
           panel.addView(keys, LinearLayout.LayoutParams(-1, -2))
         }
