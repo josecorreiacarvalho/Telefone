@@ -267,7 +267,7 @@ const styles = StyleSheet.create({
     width: "100%",
     maxWidth: 550,
     alignSelf: "center",
-    paddingHorizontal: 20,
+    paddingHorizontal: 12,
     paddingTop: 22,
     paddingBottom: 18,
     gap: 24,
@@ -337,18 +337,21 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     gap: 10,
   },
- key: {
+key: {
   flex: 1,
   minWidth: 0,
   borderRadius: 19,
   borderWidth: 1,
   borderColor: "#8CA8C0",
+  borderTopColor: "#B4C9DB",
+  borderBottomColor: "#152536",
+  borderBottomWidth: 5,
   backgroundColor: "#23384D",
   alignItems: "center",
   justifyContent: "center",
   paddingVertical: 4,
   overflow: "hidden",
-  elevation: 5,
+  elevation: 8,
 },
 
 keyGradient: {
@@ -357,21 +360,26 @@ keyGradient: {
   bottom: 0,
   left: 0,
   right: 0,
-  borderRadius: 18,
+  borderRadius: 17,
 },
-  keyNumber: {
-    color: colors.text,
-    fontFamily: fonts.regular,
-    fontSize: 30,
-    lineHeight: 37,
-  },
-  letters: {
-    color: colors.accent,
-    fontFamily: fonts.medium,
-    fontSize: 9,
-    letterSpacing: 1.8,
-    lineHeight: 13,
-  },
+
+keyNumber: {
+  color: "#FFFFFF",
+  fontFamily: fonts.regular,
+  fontSize: 30,
+  lineHeight: 37,
+  textShadowColor: "rgba(0, 0, 0, 0.45)",
+  textShadowOffset: { width: 0, height: 2 },
+  textShadowRadius: 2,
+},
+
+letters: {
+  color: "#B8D5ED",
+  fontFamily: fonts.medium,
+  fontSize: 9,
+  letterSpacing: 1.8,
+  lineHeight: 13,
+},
   hint: {
     color: colors.muted,
     fontFamily: fonts.regular,

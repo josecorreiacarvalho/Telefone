@@ -67,13 +67,24 @@ export function PhoneFavoritesScreen({
 }) {
   const scrollKey = favoritesOnly ? "favorites" : "contacts";
   const listRef = useRef<FlatList<ContactItem>>(null);
-  const pendingOffset = useRef<number | null>(favoritesOnly ? scrollPositions[scrollKey] : 0);
+  const pendingOffset = useRef<number | null>(
+    favoritesOnly ? scrollPositions[scrollKey] : 0,
+  );
   const viewportHeight = useRef(0);
   const contentHeight = useRef(0);
   const restoreScroll = () => {
     const offset = pendingOffset.current;
-    if (offset === null || !listRef.current || viewportHeight.current <= 0 || contentHeight.current <= 0) return;
-    const maxOffset = Math.max(0, contentHeight.current - viewportHeight.current);
+    if (
+      offset === null ||
+      !listRef.current ||
+      viewportHeight.current <= 0 ||
+      contentHeight.current <= 0
+    )
+      return;
+    const maxOffset = Math.max(
+      0,
+      contentHeight.current - viewportHeight.current,
+    );
     if (offset > maxOffset && busy) return;
     const target = Math.min(offset, maxOffset);
     pendingOffset.current = null;
@@ -81,7 +92,8 @@ export function PhoneFavoritesScreen({
     scrollPositions[scrollKey] = target;
   };
   const [alert, setAlert] = useState<AlertData | null>(null);
-  const showAlert = (title: string, message: string) => setAlert({ title, message });
+  const showAlert = (title: string, message: string) =>
+    setAlert({ title, message });
   const [contacts, setContacts] = useState<ContactItem[]>([]);
   const [permission, setPermission] =
     useState<ContactsPermissionResponse | null>(null);
@@ -299,7 +311,15 @@ export function PhoneFavoritesScreen({
 
   return (
     <SafeAreaView style={styles.screen} edges={["top", "left", "right"]}>
-      <View style={styles.header}>
+      <View
+        style={[
+          styles.header,
+          !favoritesOnly && {
+            paddingBottom: 8,
+            paddingHorizontal: 12,
+          },
+        ]}
+      >
         <View style={styles.heading}>
           <View style={styles.headingText}>
             <Text style={styles.eyebrow}>TELEFONE</Text>
@@ -431,14 +451,24 @@ export function PhoneFavoritesScreen({
             restoreScroll();
           }}
           onScroll={(event) => {
-            if (favoritesOnly && pendingOffset.current === null && !query.trim()) {
-              scrollPositions[scrollKey] = Math.max(0, event.nativeEvent.contentOffset.y);
+            if (
+              favoritesOnly &&
+              pendingOffset.current === null &&
+              !query.trim()
+            ) {
+              scrollPositions[scrollKey] = Math.max(
+                0,
+                event.nativeEvent.contentOffset.y,
+              );
             }
           }}
           scrollEventThrottle={16}
           data={filtered}
           keyExtractor={(item) => item.id}
-          contentContainerStyle={styles.list}
+          contentContainerStyle={[
+            styles.list,
+            !favoritesOnly && { paddingHorizontal: 12 },
+          ]}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
           showsVerticalScrollIndicator={false}
@@ -446,7 +476,10 @@ export function PhoneFavoritesScreen({
           maxToRenderPerBatch={12}
           windowSize={7}
           refreshing={busy}
-          onRefresh={() => { setBusy(true); setRevision((value) => value + 1); }}
+          onRefresh={() => {
+            setBusy(true);
+            setRevision((value) => value + 1);
+          }}
           ListEmptyComponent={
             <View style={styles.empty}>
               <Ionicons name="people-outline" size={38} color={colors.accent} />
@@ -675,8 +708,8 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: "transparent",
   },
-  header: {
-    padding: 20,
+header: {
+    paddingHorizontal: 12,
     paddingTop: 22,
     paddingBottom: 12,
     width: "100%",
@@ -725,7 +758,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     paddingLeft: 14,
     paddingRight: 4,
-    marginTop: 22,
+    marginTop: 12,
     borderWidth: 1,
     borderColor: colors.border,
     borderRadius: 16,
@@ -754,7 +787,7 @@ const styles = StyleSheet.create({
     marginTop: 10,
   },
   list: {
-    paddingHorizontal: 20,
+    paddingHorizontal: 12,
     paddingBottom: 20,
     gap: 10,
     width: "100%",

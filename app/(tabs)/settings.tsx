@@ -3,7 +3,6 @@ import {
   Alert,
   AppState,
   Image,
-  Modal,
   PermissionsAndroid,
   Platform,
   Pressable,
@@ -16,7 +15,6 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import Constants from "expo-constants";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { colors, fonts } from "../../lib/theme";
-
 import { phoneHistory } from "../../modules/phone-history";
 
 const nativePhone = phoneHistory as typeof phoneHistory & {
@@ -50,8 +48,8 @@ async function chooseDialer() {
 }
 
 export default function SettingsScreen() {
-  const [help, setHelp] = useState(false);
-  const [overlayAllowed, setOverlayAllowed] = useState<boolean | null>(null);
+  const [overlayAllowed, setOverlayAllowed] =
+    useState<boolean | null>(null);
 
   async function checkOverlayPermission() {
     try {
@@ -117,34 +115,10 @@ export default function SettingsScreen() {
 
           <Text style={styles.title}>Ajustes</Text>
 
-          <Text style={styles.subtitle}>
+          <Text style={[styles.subtitle, { marginBottom: 25 }]}>
             Seu telefone, do seu jeito.
           </Text>
         </View>
-
-        {/* COMO USAR */}
-
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => setHelp(true)}
-          style={styles.card}
-        >
-          <View style={styles.row}>
-            <Ionicons
-              name="help-circle-outline"
-              size={26}
-              color={colors.accent}
-            />
-
-            <Text style={styles.cardTitle}>Como usar</Text>
-
-            <Ionicons
-              name="chevron-forward"
-              size={20}
-              color={colors.muted}
-            />
-          </View>
-        </Pressable>
 
         {/* DISCADOR PADRÃO */}
 
@@ -284,101 +258,6 @@ export default function SettingsScreen() {
           />
         </View>
       </ScrollView>
-
-      {/* MODAL COMO USAR */}
-
-      <Modal
-        transparent
-        visible={help}
-        animationType="fade"
-        onRequestClose={() => setHelp(false)}
-      >
-        <View style={styles.overlay}>
-          <SafeAreaView style={styles.helpSafe}>
-            <View style={styles.helpPanel}>
-              <View style={styles.helpHeader}>
-                <Text style={styles.cardTitle}>
-                  Como usar
-                </Text>
-
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Fechar instruções"
-                  onPress={() => setHelp(false)}
-                  style={styles.close}
-                >
-                  <Ionicons
-                    name="close"
-                    size={25}
-                    color={colors.text}
-                  />
-                </Pressable>
-              </View>
-
-              <ScrollView
-                contentContainerStyle={styles.helpContent}
-                showsVerticalScrollIndicator={false}
-              >
-                <Text style={styles.cardTitle}>
-                  Teclado
-                </Text>
-
-                <Text style={styles.body}>
-                  Digite o número e toque em Ligar.
-                  Defina o Telefone como discador padrão
-                  para utilizar nossa tela de chamadas.
-                </Text>
-
-                <Text style={styles.body}>
-                  Segure 0 para inserir + no começo do
-                  número. Toque em apagar para retirar
-                  um caractere ou segure para limpar tudo.
-                </Text>
-
-                <Text style={styles.cardTitle}>
-                  Chamadas recebidas
-                </Text>
-
-                <Text style={styles.body}>
-                  Autorize a sobreposição nos Ajustes
-                  para exibir nosso card personalizado
-                  de chamadas recebidas.
-                </Text>
-
-                <Text style={styles.body}>
-                  Toque na foto do contato ou no botão
-                  expandir para abrir a tela de chamada.
-                  Utilize Atender ou Recusar para
-                  controlar a ligação.
-                </Text>
-
-                <Text style={styles.body}>
-                  Quando a sobreposição não estiver
-                  autorizada, o aplicativo utilizará
-                  a notificação do Android.
-                </Text>
-
-                <Text style={styles.cardTitle}>
-                  Favoritos e Recentes
-                </Text>
-
-                <Text style={styles.body}>
-                  Favoritos mostra as estrelas da agenda
-                  do Android, após autorizar o acesso
-                  aos contatos. Toque em uma pessoa
-                  para ver seus telefones.
-                </Text>
-
-                <Text style={styles.body}>
-                  Recentes mostra o histórico de chamadas
-                  do Android quando a permissão está
-                  autorizada.
-                </Text>
-              </ScrollView>
-            </View>
-          </SafeAreaView>
-        </View>
-      </Modal>
     </SafeAreaView>
   );
 }
@@ -390,10 +269,10 @@ const styles = StyleSheet.create({
   },
 
   content: {
-    padding: 16,
+    paddingHorizontal: 12,
     paddingTop: 16,
-    paddingBottom: 90,
-    gap: 16,
+    paddingBottom: 20,
+    gap: 10,
     width: "100%",
     maxWidth: 600,
     alignSelf: "center",
@@ -529,50 +408,5 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     borderWidth: 1,
     borderColor: colors.border,
-  },
-
-  overlay: {
-    flex: 1,
-    justifyContent: "center",
-    backgroundColor: "rgba(0,0,0,0.55)",
-  },
-
-  helpSafe: {
-    padding: 18,
-    flexShrink: 1,
-    width: "100%",
-    maxWidth: 600,
-    alignSelf: "center",
-  },
-
-  helpPanel: {
-    flexShrink: 1,
-    maxHeight: "100%",
-    backgroundColor: "#354958",
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 22,
-    overflow: "hidden",
-  },
-
-  helpHeader: {
-    paddingLeft: 18,
-    paddingRight: 8,
-    paddingVertical: 8,
-    flexDirection: "row",
-    alignItems: "center",
-  },
-
-  close: {
-    width: 44,
-    height: 44,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-
-  helpContent: {
-    padding: 18,
-    paddingTop: 6,
-    gap: 14,
   },
 });

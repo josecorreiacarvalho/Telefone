@@ -427,8 +427,9 @@ const styles = StyleSheet.create({
   },
   header: {
     padding: 20,
+    paddingHorizontal: 12,
     paddingTop: 22,
-    paddingBottom: 14,
+    paddingBottom: 5,
     width: "100%",
     maxWidth: 600,
     alignSelf: "center",
@@ -481,7 +482,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.card,
   },
   list: {
-    paddingHorizontal: 20,
+    paddingHorizontal: 12,
     paddingBottom: 20,
     gap: 10,
     width: "100%",
