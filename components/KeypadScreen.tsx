@@ -9,7 +9,9 @@ import {
   View,
   useWindowDimensions,
   Linking,
+  Vibration,
 } from "react-native";
+import { LinearGradient } from "expo-linear-gradient";
 import { useLocalSearchParams } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import Ionicons from "@expo/vector-icons/Ionicons";
@@ -43,39 +45,39 @@ const rows = [
 export function KeypadScreen() {
   const [number, setNumber] = useState("");
   const { number: numeroRecebido } = useLocalSearchParams<{
-  number?: string;
-}>();
+    number?: string;
+  }>();
 
-useEffect(() => {
-  if (typeof numeroRecebido === "string" && numeroRecebido.length > 0) {
-    setNumber(numeroRecebido);
-  }
-}, [numeroRecebido]);
   useEffect(() => {
-  let active = true;
-
-  const receberNumero = (url: string | null | undefined) => {
-    if (!active || !url?.startsWith("tel:")) return;
-
-    try {
-      const numero = decodeURIComponent(url.slice(4));
-      setNumber(numero);
-    } catch {
-      // Ignora endereços inválidos.
+    if (typeof numeroRecebido === "string" && numeroRecebido.length > 0) {
+      setNumber(numeroRecebido);
     }
-  };
+  }, [numeroRecebido]);
+  useEffect(() => {
+    let active = true;
 
-  Linking.getInitialURL().then(receberNumero);
+    const receberNumero = (url: string | null | undefined) => {
+      if (!active || !url?.startsWith("tel:")) return;
 
-  const subscription = Linking.addEventListener("url", ({ url }) => {
-    receberNumero(url);
-  });
+      try {
+        const numero = decodeURIComponent(url.slice(4));
+        setNumber(numero);
+      } catch {
+        // Ignora endereços inválidos.
+      }
+    };
 
-  return () => {
-    active = false;
-    subscription.remove();
-  };
-}, []);
+    Linking.getInitialURL().then(receberNumero);
+
+    const subscription = Linking.addEventListener("url", ({ url }) => {
+      receberNumero(url);
+    });
+
+    return () => {
+      active = false;
+      subscription.remove();
+    };
+  }, []);
 
   const [opening, setOpening] = useState(false);
   const openingLock = useRef(false);
@@ -84,30 +86,32 @@ useEffect(() => {
   const { height } = useWindowDimensions();
   const keyHeight = height < 680 ? 50 : height < 800 ? 58 : 66;
   const valid = dialUrl(number) !== null;
-  const press = (key: string) =>
+  const press = (key: string) => {
+    Vibration.vibrate(100);
     setNumber((current) => pressDialKey(current, key));
+  };
 
   const call = async () => {
-  const url = dialUrl(number);
-  if (!url || openingLock.current) return;
+    const url = dialUrl(number);
+    if (!url || openingLock.current) return;
 
-  openingLock.current = true;
-  setOpening(true);
+    openingLock.current = true;
+    setOpening(true);
 
-  try {
-    await placePhoneCall(number);
-  } catch (error) {
-    Alert.alert(
-      "Erro ao ligar",
-      error instanceof Error
-        ? error.message
-        : "Não foi possível realizar a chamada.",
-    );
-  } finally {
-    openingLock.current = false;
-    setOpening(false);
-  }
-};
+    try {
+      await placePhoneCall(number);
+    } catch (error) {
+      Alert.alert(
+        "Erro ao ligar",
+        error instanceof Error
+          ? error.message
+          : "Não foi possível realizar a chamada.",
+      );
+    } finally {
+      openingLock.current = false;
+      setOpening(false);
+    }
+  };
 
   return (
     <SafeAreaView style={styles.screen} edges={["top", "left", "right"]}>
@@ -207,6 +211,12 @@ useEffect(() => {
                       pressed && styles.pressed,
                     ]}
                   >
+                    <LinearGradient
+                      colors={["#657D94", "#354E66", "#23384D"]}
+                      locations={[0, 0.45, 1]}
+                      style={styles.keyGradient}
+                    />
+
                     <Text style={styles.keyNumber}>{key}</Text>
                     <Text style={styles.letters}>{letters || " "}</Text>
                   </Pressable>
@@ -327,17 +337,28 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     gap: 10,
   },
-  key: {
-    flex: 1,
-    minWidth: 0,
-    borderRadius: 19,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.card,
-    alignItems: "center",
-    justifyContent: "center",
-    paddingVertical: 4,
-  },
+ key: {
+  flex: 1,
+  minWidth: 0,
+  borderRadius: 19,
+  borderWidth: 1,
+  borderColor: "#8CA8C0",
+  backgroundColor: "#23384D",
+  alignItems: "center",
+  justifyContent: "center",
+  paddingVertical: 4,
+  overflow: "hidden",
+  elevation: 5,
+},
+
+keyGradient: {
+  position: "absolute",
+  top: 0,
+  bottom: 0,
+  left: 0,
+  right: 0,
+  borderRadius: 18,
+},
   keyNumber: {
     color: colors.text,
     fontFamily: fonts.regular,
