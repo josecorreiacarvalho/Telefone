@@ -26,6 +26,19 @@ jobs:
       - name: Instalar dependências
         run: npm ci --legacy-peer-deps
 
+      - name: Configurar aplicativo DEV separado
+        run: |
+          node <<'NODE'
+          const fs = require('fs');
+          const config = JSON.parse(fs.readFileSync('app.json', 'utf8'));
+
+          config.expo.name = 'Telefone DEV';
+          config.expo.scheme = 'telefone-dev';
+          config.expo.android.package += '.dev';
+
+          fs.writeFileSync('app.json', JSON.stringify(config, null, 2));
+          NODE
+
       - name: Gerar projeto Android
         run: npx expo prebuild --platform android --clean --no-install
 
