@@ -54,7 +54,10 @@ class PhoneCallService : InCallService() {
 
     PhoneCallReceiver.calls[call.hashCode()] = call
 
-    var incoming = call.state == Call.STATE_RINGING
+    var incoming =
+      call.state == Call.STATE_RINGING ||
+        (Build.VERSION.SDK_INT >= 29 &&
+          call.details.callDirection == Call.Details.DIRECTION_INCOMING)
     var openedActive = false
 
     val callback = object : Call.Callback() {
@@ -76,8 +79,7 @@ class PhoneCallService : InCallService() {
           state == Call.STATE_ACTIVE &&
           !openedActive
         ) {
-          openedActive = true
-          showCall(call)
+          openedActive = showCall(call)
         }
       }
 
@@ -95,7 +97,15 @@ class PhoneCallService : InCallService() {
 
     publish(call)
 
+    val keyguard = getSystemService(KeyguardManager::class.java)
+    val power = getSystemService(PowerManager::class.java)
+
     if (
+      call.state == Call.STATE_RINGING &&
+      (keyguard.isKeyguardLocked || !power.isInteractive)
+    ) {
+      showCall(call)
+    } else if (
       Build.VERSION.SDK_INT >= 29 &&
       call.details.callDirection ==
         Call.Details.DIRECTION_OUTGOING
@@ -220,6 +230,12 @@ class PhoneCallService : InCallService() {
 
       hideOverlay(call)
 
+      if (Build.VERSION.SDK_INT >= 34 &&
+        !notifications.canUseFullScreenIntent()
+      ) {
+        android.util.Log.w("PhoneCallService", "Permissão de tela cheia desativada.")
+      }
+
       return false
     }
 
@@ -322,7 +338,7 @@ class PhoneCallService : InCallService() {
         "incoming-call-overlay"
 
       ringing ->
-        "incoming-call-alerts"
+        "incoming-call-alerts-v2"
 
       else ->
         "ongoing-calls"
@@ -356,6 +372,10 @@ class PhoneCallService : InCallService() {
       ).apply {
 
         setShowBadge(false)
+
+        if (ringing && !customCard) {
+          lockscreenVisibility = Notification.VISIBILITY_PRIVATE
+        }
 
         if (!ringing || customCard) {
           setSound(null, null)
@@ -491,6 +511,7 @@ class PhoneCallService : InCallService() {
 
     if (ringing && !customCard) {
       notification.setFullScreenIntent(open, true)
+      notification.setPriority(Notification.PRIORITY_HIGH)
     }
 
     if (
