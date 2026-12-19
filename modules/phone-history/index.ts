@@ -9,6 +9,7 @@ export type CallEntry = {
   duration: number;
   type: number;
   presentation: number;
+  operadora?: string | null;
 };
 
 export type CallCursor = {
@@ -29,7 +30,7 @@ type HistoryModule = {
 
   getPage(
     date: number | null,
-    id: string | null
+    id: string | null,
   ): Promise<{
     items: CallEntry[];
     next: CallCursor | null;
@@ -41,20 +42,14 @@ export const phoneHistory =
     ? requireOptionalNativeModule<HistoryModule>("PhoneHistory")
     : null;
 
-export async function placePhoneCall(
-  number: string
-): Promise<void> {
-  if (
-    Platform.OS === "android" &&
-    phoneHistory?.placeCallIfDefault
-  ) {
-    const started =
-      await phoneHistory.placeCallIfDefault(number);
+export async function placePhoneCall(number: string): Promise<void> {
+  if (Platform.OS === "android" && phoneHistory?.placeCallIfDefault) {
+    const started = await phoneHistory.placeCallIfDefault(number);
 
     if (started) return;
 
     throw new Error(
-      "O Android não reconheceu este aplicativo como discador padrão."
+      "O Android não reconheceu este aplicativo como discador padrão.",
     );
   }
 

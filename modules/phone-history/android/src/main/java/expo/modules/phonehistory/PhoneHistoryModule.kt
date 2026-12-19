@@ -2,9 +2,12 @@
 package expo.modules.phonehistory
 
 import android.Manifest
+import android.content.ComponentName
 import android.content.pm.PackageManager
 import android.provider.CallLog.Calls
 import android.provider.BlockedNumberContract
+import android.telecom.PhoneAccountHandle
+import android.telecom.TelecomManager
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 
@@ -14,7 +17,7 @@ class PhoneHistoryModule : Module() {
 
     Name("PhoneHistory")
 
-        AsyncFunction("canDrawOverlays") {
+    AsyncFunction("canDrawOverlays") {
       val context = appContext.reactContext
         ?: throw IllegalStateException("Android indisponível.")
 
@@ -41,7 +44,7 @@ class PhoneHistoryModule : Module() {
         ?: throw IllegalStateException("Android indisponível.")
 
       val telecom = context.getSystemService(
-        android.telecom.TelecomManager::class.java
+        TelecomManager::class.java
       )
 
       if (telecom.defaultDialerPackage == context.packageName) {
@@ -124,6 +127,61 @@ class PhoneHistoryModule : Module() {
         )
       }
 
+      val telecom = context.getSystemService(
+        TelecomManager::class.java
+      )
+
+      val operadorasCache =
+        mutableMapOf<Pair<String, String>, String?>()
+
+      fun identificarOperadora(
+        componentName: String?,
+        accountId: String?
+      ): String? {
+
+        if (
+          componentName.isNullOrBlank() ||
+          accountId.isNullOrBlank()
+        ) {
+          return null
+        }
+
+        val chave = componentName to accountId
+
+        if (operadorasCache.containsKey(chave)) {
+          return operadorasCache[chave]
+        }
+
+        val operadora = try {
+
+          val component =
+            ComponentName.unflattenFromString(componentName)
+
+          if (component != null) {
+
+            val handle = PhoneAccountHandle(
+              component,
+              accountId
+            )
+
+            telecom.getPhoneAccount(handle)
+              ?.label
+              ?.toString()
+              ?.takeIf { it.isNotBlank() }
+
+          } else {
+            null
+          }
+
+        } catch (_: Exception) {
+          null
+        }
+
+        operadorasCache[chave] = operadora
+
+        return operadora
+      }
+
       val limit = 50
 
       val columns = arrayOf(
@@ -133,7 +191,9 @@ class PhoneHistoryModule : Module() {
         Calls.DATE,
         Calls.DURATION,
         Calls.TYPE,
-        Calls.NUMBER_PRESENTATION
+        Calls.NUMBER_PRESENTATION,
+        Calls.PHONE_ACCOUNT_COMPONENT_NAME,
+        Calls.PHONE_ACCOUNT_ID
       )
 
       val selection: String
@@ -234,6 +294,11 @@ class PhoneHistoryModule : Module() {
             continue
           }
 
+          val operadora = identificarOperadora(
+            it.getString(7),
+            it.getString(8)
+          )
+
           items.add(
             mapOf(
               "id" to it.getString(0),
@@ -242,7 +307,8 @@ class PhoneHistoryModule : Module() {
               "date" to it.getLong(3).toDouble(),
               "duration" to it.getLong(4).toDouble(),
               "type" to it.getInt(5),
-              "presentation" to it.getInt(6)
+              "presentation" to it.getInt(6),
+              "operadora" to operadora
             )
           )
         }

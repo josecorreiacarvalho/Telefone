@@ -28,7 +28,10 @@ import {
 import { dialNumber } from "../../lib/contactActions";
 import { colors, fonts } from "../../lib/theme";
 
-import CustomAlert, { type AlertData, type AlertButton } from "../../components/CustomAlert";
+import CustomAlert, {
+  type AlertData,
+  type AlertButton,
+} from "../../components/CustomAlert";
 
 const permission = PermissionsAndroid.PERMISSIONS.READ_CALL_LOG;
 const dateFormat = new Intl.DateTimeFormat("pt-BR", {
@@ -350,13 +353,20 @@ export default function RecentScreen() {
                 ? "Número privado"
                 : "Número desconhecido");
             const missed = item.type === 3;
-            const callColor = missed || item.type === 5
-              ? "#F87171"
-              : item.type === 1 ? "#86EFAC" : colors.accent;
-            const callIcon = missed || item.type === 5
-              ? "phone-missed"
-              : item.type === 2 ? "phone-outgoing"
-              : item.type === 1 ? "phone-incoming" : "phone";
+            const callColor =
+              missed || item.type === 5
+                ? "#F87171"
+                : item.type === 1
+                  ? "#86EFAC"
+                  : colors.accent;
+            const callIcon =
+              missed || item.type === 5
+                ? "phone-missed"
+                : item.type === 2
+                  ? "phone-outgoing"
+                  : item.type === 1
+                    ? "phone-incoming"
+                    : "phone";
             const duration = formatCallDuration(item.duration);
             const date =
               Number.isFinite(item.date) && item.date > 0
@@ -365,23 +375,47 @@ export default function RecentScreen() {
             return (
               <View style={styles.callCard}>
                 <View style={styles.callIcon}>
-                  <MaterialCommunityIcons name={callIcon} size={23} color={callColor} />
+                  <MaterialCommunityIcons
+                    name={callIcon}
+                    size={23}
+                    color={callColor}
+                  />
                 </View>
                 <View style={styles.flex}>
                   <Text style={styles.name} numberOfLines={2}>
                     {title}
                   </Text>
+                  {!!item.operadora?.trim() && (
+                    <Text style={styles.operadora}>
+                      {item.operadora.trim()}
+                    </Text>
+                  )}
                   {item.name && item.number && item.name !== item.number && (
                     <Text style={styles.body}>{item.number}</Text>
                   )}
                   <Text style={[styles.meta, { color: callColor }]}>
-                    {item.type === 1 ? "Chamada recebida" : item.type === 2 ? "Chamada feita" : item.type === 3 ? "Chamada perdida" : describeCall(item.type)}
+                    {item.type === 1
+                      ? "Chamada recebida"
+                      : item.type === 2
+                        ? "Chamada feita"
+                        : item.type === 3
+                          ? "Chamada perdida"
+                          : describeCall(item.type)}
                   </Text>
                   <Text style={styles.dateMeta}>{date}</Text>
                   <View style={styles.durationRow}>
-                    <Ionicons name="time-outline" size={13} color={colors.accent} />
+                    <Ionicons
+                      name="time-outline"
+                      size={13}
+                      color={colors.accent}
+                    />
                     <Text style={styles.durationText}>
-                      {duration || (missed || item.type === 5 ? "Não atendida" : item.duration === 0 ? "0 s" : "Indisponível")}
+                      {duration ||
+                        (missed || item.type === 5
+                          ? "Não atendida"
+                          : item.duration === 0
+                            ? "0 s"
+                            : "Indisponível")}
                     </Text>
                   </View>
                 </View>
@@ -393,7 +427,11 @@ export default function RecentScreen() {
                       onPress={() => void dial(number)}
                       style={styles.iconButton}
                     >
-                      <Ionicons name="call-outline" size={21} color={colors.accent} />
+                      <Ionicons
+                        name="call-outline"
+                        size={21}
+                        color={colors.accent}
+                      />
                     </Pressable>
                   )}
                   <Pressable
@@ -580,5 +618,11 @@ const styles = StyleSheet.create({
   footer: {
     gap: 10,
     paddingTop: 6,
+  },
+  operadora: {
+    color: colors.accent,
+    fontFamily: fonts.medium,
+    fontSize: 11,
+    lineHeight: 17,
   },
 });
