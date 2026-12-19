@@ -192,7 +192,28 @@ class PhoneCallActivity : Activity() {
       panel.addView(portrait, LinearLayout.LayoutParams(dp(cardWidth), dp(cardWidth * 4 / 3)).apply { bottomMargin = dp(16) })
     }
     contact?.first?.takeIf { it.isNotBlank() }?.let { panel.addView(label(it, if (keypadOpen) 20f else 27f, poppinsSemiBold)) }
-    panel.addView(label(number ?: "Número desconhecido", 22f, poppinsMedium))
+    panel.addView(
+  label(number ?: "Número desconhecido", 22f, poppinsMedium)
+)
+
+val operadora = try {
+  val telecom = getSystemService(TelecomManager::class.java)
+
+  current.details.accountHandle?.let { handle ->
+    telecom.getPhoneAccount(handle)?.label?.toString()
+  }
+} catch (_: Exception) {
+  null
+}
+
+if (!operadora.isNullOrBlank()) {
+  panel.addView(
+    label(operadora, 14f, poppinsMedium).apply {
+      setTextColor(0xffbae6fd.toInt())
+      setPadding(0, dp(6), 0, 0)
+    }
+  )
+}
     space()
     if (ringing) {
       panel.addView(button("Atender", 0xff19744e.toInt()) { current.answer(VideoProfile.STATE_AUDIO_ONLY) },
