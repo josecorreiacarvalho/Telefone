@@ -73,6 +73,9 @@ class PhoneCallService : InCallService() {
         }
 
         publish(call)
+        if (state == Call.STATE_SELECT_PHONE_ACCOUNT) {
+          showCall(call)
+        }
 
         if (
           incoming &&
@@ -105,13 +108,16 @@ class PhoneCallService : InCallService() {
       (keyguard.isKeyguardLocked || !power.isInteractive)
     ) {
       showCall(call)
-    } else if (
-      Build.VERSION.SDK_INT >= 29 &&
-      call.details.callDirection ==
-        Call.Details.DIRECTION_OUTGOING
-    ) {
-      showCall(call)
-    }
+        } else if (
+        call.state == Call.STATE_SELECT_PHONE_ACCOUNT ||
+        (
+          Build.VERSION.SDK_INT >= 29 &&
+          call.details.callDirection ==
+            Call.Details.DIRECTION_OUTGOING
+        )
+      ) {
+        showCall(call)
+      }
   }
 
   override fun onCallRemoved(call: Call) {

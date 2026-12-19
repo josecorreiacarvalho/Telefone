@@ -18,7 +18,9 @@
       "permissions": [
         "android.permission.READ_CALL_LOG",
         "android.permission.READ_CONTACTS",
-        "android.permission.WRITE_CONTACTS"
+        "android.permission.WRITE_CONTACTS",
+        "android.permission.READ_PHONE_STATE",
+        "android.permission.CALL_PHONE"
       ],
       "predictiveBackGestureEnabled": false,
       "package": "com.jcorreiacarvalho.Telefone",

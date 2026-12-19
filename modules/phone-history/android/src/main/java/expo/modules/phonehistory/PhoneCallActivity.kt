@@ -20,6 +20,9 @@ import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.ScrollView
 import android.view.View
+import android.telecom.PhoneAccount
+import android.telecom.PhoneAccountHandle
+import android.telecom.TelecomManager
 
 @Suppress("DEPRECATION")
 class PhoneCallActivity : Activity() {
@@ -133,6 +136,10 @@ class PhoneCallActivity : Activity() {
 
   private fun render(current: Call) {
     if (current.state == Call.STATE_DISCONNECTED) { finish(); return }
+        if (current.state == Call.STATE_SELECT_PHONE_ACCOUNT) {
+      renderSimSelection(current)
+      return
+    }
     val ringing = current.state == Call.STATE_RINGING
     audioButtons.clear()
     val panel = LinearLayout(this).apply {
@@ -262,6 +269,169 @@ class PhoneCallActivity : Activity() {
     setContentView(ScrollView(this).apply { isFillViewport = true; addView(panel) })
     updateAudioButtons()
   }
+  private fun renderSimSelection(current: Call) {
+
+  audioButtons.clear()
+
+  val telecom = getSystemService(TelecomManager::class.java)
+
+  val accounts = current.details.extras
+    ?.getParcelableArrayList<PhoneAccountHandle>(
+      Call.AVAILABLE_PHONE_ACCOUNTS
+    )
+    .orEmpty()
+
+  val panel = LinearLayout(this).apply {
+    orientation = LinearLayout.VERTICAL
+    gravity = Gravity.CENTER
+    setPadding(dp(24), dp(24), dp(24), dp(24))
+
+    background = GradientDrawable(
+      GradientDrawable.Orientation.TOP_BOTTOM,
+      intArrayOf(
+        0xff30465c.toInt(),
+        0xff101a26.toInt()
+      )
+    )
+  }
+
+  val card = LinearLayout(this).apply {
+    orientation = LinearLayout.VERTICAL
+    setPadding(dp(20), dp(24), dp(20), dp(20))
+
+    background = GradientDrawable().apply {
+      cornerRadius = dp(28).toFloat()
+      setColor(0xff344e69.toInt())
+      setStroke(dp(1), 0xff657d94.toInt())
+    }
+  }
+
+  fun label(
+    value: String,
+    size: Float,
+    font: Typeface = poppinsRegular
+  ) = TextView(this).apply {
+    text = value
+    textSize = size
+    typeface = font
+    setTextColor(0xffe5edf6.toInt())
+  }
+
+  card.addView(
+    label("Escolher chip", 22f, poppinsSemiBold)
+  )
+
+  card.addView(
+    label("Selecione o chip para realizar a chamada.", 13f)
+  )
+
+  card.addView(
+    label(
+      current.details.handle?.schemeSpecificPart.orEmpty(),
+      18f,
+      poppinsMedium
+    ).apply {
+      gravity = Gravity.CENTER
+      setPadding(0, dp(18), 0, dp(18))
+    }
+  )
+
+  accounts.forEachIndexed { index, handle ->
+
+    val account = try {
+      telecom.getPhoneAccount(handle)
+    } catch (_: Exception) {
+      null
+    }
+
+    val name = account?.label?.toString()
+      ?.takeIf { it.isNotBlank() }
+      ?: "Opção ${index + 1}"
+
+    val number = account?.address
+      ?.schemeSpecificPart
+      .orEmpty()
+
+    val item = LinearLayout(this).apply {
+      orientation = LinearLayout.VERTICAL
+      setPadding(dp(18), dp(14), dp(18), dp(14))
+
+      background = GradientDrawable().apply {
+        cornerRadius = dp(18).toFloat()
+        setColor(0xff425c76.toInt())
+      }
+
+      isClickable = true
+      isFocusable = true
+
+      setOnClickListener {
+        if (current.state == Call.STATE_SELECT_PHONE_ACCOUNT) {
+          current.phoneAccountSelected(handle, false)
+        }
+      }
+    }
+
+    item.addView(
+      label(name, 18f, poppinsSemiBold)
+    )
+
+    if (number.isNotBlank()) {
+      item.addView(label(number, 13f))
+    }
+
+    card.addView(
+      item,
+      LinearLayout.LayoutParams(-1, -2).apply {
+        bottomMargin = dp(10)
+      }
+    )
+  }
+
+  if (accounts.isEmpty()) {
+    card.addView(
+      label("Nenhum chip disponível para esta chamada.", 14f)
+    )
+  }
+
+  val cancel = Button(this).apply {
+    text = "Cancelar"
+    isAllCaps = false
+    typeface = poppinsMedium
+    setTextColor(Color.WHITE)
+
+    background = GradientDrawable().apply {
+      cornerRadius = dp(18).toFloat()
+      setColor(0xffb83247.toInt())
+    }
+
+    setOnClickListener {
+      current.disconnect()
+      finish()
+    }
+  }
+
+  card.addView(
+    cancel,
+    LinearLayout.LayoutParams(-1, dp(50)).apply {
+      topMargin = dp(12)
+    }
+  )
+
+  panel.addView(
+    card,
+    LinearLayout.LayoutParams(-1, -2)
+  )
+
+  window.statusBarColor = 0xff30465c.toInt()
+  window.navigationBarColor = 0xff101a26.toInt()
+
+  setContentView(
+    ScrollView(this).apply {
+      isFillViewport = true
+      addView(panel)
+    }
+  )
+}
 
   private fun audioBackground(active: Boolean) = GradientDrawable().apply {
     cornerRadius = dp(18).toFloat(); setColor(if (active) activeColor else inactiveColor)

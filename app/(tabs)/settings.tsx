@@ -24,6 +24,8 @@ const nativePhone = phoneHistory as typeof phoneHistory & {
 
 async function chooseDialer() {
   try {
+    if (Platform.OS !== "android") return;
+
     if (Number(Platform.Version) >= 33) {
       const permission = await PermissionsAndroid.request(
         PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS,
@@ -39,10 +41,27 @@ async function chooseDialer() {
     }
 
     await phoneHistory?.requestDefaultDialer?.();
+
+    const permissions = await PermissionsAndroid.requestMultiple([
+      PermissionsAndroid.PERMISSIONS.READ_PHONE_STATE,
+      PermissionsAndroid.PERMISSIONS.CALL_PHONE,
+    ]);
+
+    if (
+      permissions[PermissionsAndroid.PERMISSIONS.READ_PHONE_STATE] !==
+        PermissionsAndroid.RESULTS.GRANTED ||
+      permissions[PermissionsAndroid.PERMISSIONS.CALL_PHONE] !==
+        PermissionsAndroid.RESULTS.GRANTED
+    ) {
+      Alert.alert(
+        "Telefone",
+        "Autorize o acesso às informações telefônicas e às chamadas.",
+      );
+    }
   } catch {
     Alert.alert(
       "Telefone",
-      "Não foi possível abrir a seleção do discador padrão.",
+      "Não foi possível concluir a configuração do telefone.",
     );
   }
 }
