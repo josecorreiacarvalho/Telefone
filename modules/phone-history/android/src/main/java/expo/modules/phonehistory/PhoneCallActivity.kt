@@ -146,23 +146,7 @@ class PhoneCallActivity : Activity() {
       orientation = LinearLayout.VERTICAL
       gravity = Gravity.CENTER_HORIZONTAL
       setPadding(dp(20), dp(28), dp(20), dp(24))
-     val fundoId = resources.getIdentifier(
-  "telefone_fundo",
-  "drawable",
-  packageName
-)
-
-if (fundoId != 0) {
-  setBackgroundResource(fundoId)
-} else {
-  background = GradientDrawable(
-    GradientDrawable.Orientation.TOP_BOTTOM,
-    intArrayOf(
-      0xff30465c.toInt(),
-      0xff101a26.toInt()
-    )
-  )
-}
+     aplicarFundo(this)
     }
     window.statusBarColor = 0xff30465c.toInt()
     window.navigationBarColor = 0xff101a26.toInt()
@@ -211,24 +195,6 @@ if (fundoId != 0) {
   label(number ?: "Número desconhecido", 22f, poppinsMedium)
 )
 
-val operadora = try {
-  val telecom = getSystemService(TelecomManager::class.java)
-
-  current.details.accountHandle?.let { handle ->
-    telecom.getPhoneAccount(handle)?.label?.toString()
-  }
-} catch (_: Exception) {
-  null
-}
-
-if (!operadora.isNullOrBlank()) {
-  panel.addView(
-    label(operadora, 14f, poppinsMedium).apply {
-      setTextColor(0xffbae6fd.toInt())
-      setPadding(0, dp(6), 0, 0)
-    }
-  )
-}
     space()
     if (ringing) {
       panel.addView(button("Atender", 0xff19744e.toInt()) { current.answer(VideoProfile.STATE_AUDIO_ONLY) },
@@ -334,23 +300,7 @@ if (!operadora.isNullOrBlank()) {
     gravity = Gravity.CENTER
     setPadding(dp(24), dp(24), dp(24), dp(24))
 
-    val fundoId = resources.getIdentifier(
-  "telefone_fundo",
-  "drawable",
-  packageName
-)
-
-if (fundoId != 0) {
-  setBackgroundResource(fundoId)
-} else {
-  background = GradientDrawable(
-    GradientDrawable.Orientation.TOP_BOTTOM,
-    intArrayOf(
-      0xff30465c.toInt(),
-      0xff101a26.toInt()
-    )
-  )
-}
+    aplicarFundo(this)
   }
 
   val card = LinearLayout(this).apply {
@@ -420,16 +370,16 @@ if (fundoId != 0) {
     label("Selecione o chip para realizar a chamada.", 14f)
   )
 
-  card.addView(
-    label(
-      current.details.handle?.schemeSpecificPart.orEmpty(),
-      18f,
-      poppinsMedium
-    ).apply {
-      gravity = Gravity.CENTER
-      setPadding(0, dp(18), 0, dp(18))
-    }
-  )
+  val contato = PhoneContactLookup.find(this, current)
+  contato?.first?.takeIf { it.isNotBlank() }?.let { nome ->
+    card.addView(label(nome, 20f, poppinsSemiBold),
+      LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(14); bottomMargin = dp(4) })
+  }
+  card.addView(label(current.details.handle?.schemeSpecificPart.orEmpty(), 16f, poppinsMedium),
+    LinearLayout.LayoutParams(-1, -2).apply {
+      if (contato?.first.isNullOrBlank()) topMargin = dp(14)
+      bottomMargin = dp(14)
+    })
 
   accounts.forEachIndexed { index, handle ->
 
@@ -532,6 +482,18 @@ if (fundoId != 0) {
     }
   )
 }
+
+  private fun aplicarFundo(view: View) {
+    val fundo = try {
+      assets.open("telefone_fundo.png").use { stream ->
+        android.graphics.drawable.Drawable.createFromStream(stream, null)
+      }
+    } catch (_: Exception) { null }
+    view.background = fundo ?: GradientDrawable(
+      GradientDrawable.Orientation.TOP_BOTTOM,
+      intArrayOf(0xff30465c.toInt(), 0xff101a26.toInt())
+    )
+  }
 
   private fun audioBackground(active: Boolean) = GradientDrawable().apply {
     cornerRadius = dp(18).toFloat(); setColor(if (active) activeColor else inactiveColor)
