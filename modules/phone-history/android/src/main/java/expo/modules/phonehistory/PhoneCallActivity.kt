@@ -146,7 +146,23 @@ class PhoneCallActivity : Activity() {
       orientation = LinearLayout.VERTICAL
       gravity = Gravity.CENTER_HORIZONTAL
       setPadding(dp(20), dp(28), dp(20), dp(24))
-      setBackgroundResource(R.drawable.telefone_fundo)
+     val fundoId = resources.getIdentifier(
+  "telefone_fundo",
+  "drawable",
+  packageName
+)
+
+if (fundoId != 0) {
+  setBackgroundResource(fundoId)
+} else {
+  background = GradientDrawable(
+    GradientDrawable.Orientation.TOP_BOTTOM,
+    intArrayOf(
+      0xff30465c.toInt(),
+      0xff101a26.toInt()
+    )
+  )
+}
     }
     window.statusBarColor = 0xff30465c.toInt()
     window.navigationBarColor = 0xff101a26.toInt()
@@ -318,7 +334,23 @@ if (!operadora.isNullOrBlank()) {
     gravity = Gravity.CENTER
     setPadding(dp(24), dp(24), dp(24), dp(24))
 
-    setBackgroundResource(R.drawable.telefone_fundo)
+    val fundoId = resources.getIdentifier(
+  "telefone_fundo",
+  "drawable",
+  packageName
+)
+
+if (fundoId != 0) {
+  setBackgroundResource(fundoId)
+} else {
+  background = GradientDrawable(
+    GradientDrawable.Orientation.TOP_BOTTOM,
+    intArrayOf(
+      0xff30465c.toInt(),
+      0xff101a26.toInt()
+    )
+  )
+}
   }
 
   val card = LinearLayout(this).apply {
