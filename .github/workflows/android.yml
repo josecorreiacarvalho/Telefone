@@ -39,11 +39,14 @@ jobs:
 
       - name: Compilar APK release
         working-directory: android
-        run: chmod +x gradlew && ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a --no-daemon --max-workers=2
+        run: |
+          chmod +x gradlew
+          ./gradlew clean
+          ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a --no-daemon --no-build-cache --rerun-tasks --max-workers=2
 
       - name: Disponibilizar APK release
         uses: actions/upload-artifact@v4
         with:
-          name: Telefone-APK-release
+          name: Telefone-2.0.1-release
           path: android/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
