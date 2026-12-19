@@ -466,7 +466,7 @@ const styles = StyleSheet.create({
   header: {
     padding: 20,
     paddingHorizontal: 12,
-    paddingTop: 22,
+    paddingTop: 0,
     paddingBottom: 5,
     width: "100%",
     maxWidth: 600,
@@ -522,7 +522,7 @@ const styles = StyleSheet.create({
   list: {
     paddingHorizontal: 12,
     paddingBottom: 20,
-    gap: 10,
+    gap: 6,
     width: "100%",
     maxWidth: 600,
     alignSelf: "center",
@@ -531,7 +531,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
-    padding: 13,
+    padding: 9,
     borderRadius: 20,
     borderWidth: 1,
     borderColor: colors.border,
