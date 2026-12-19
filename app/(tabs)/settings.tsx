@@ -40,8 +40,6 @@ async function chooseDialer() {
       }
     }
 
-    await phoneHistory?.requestDefaultDialer?.();
-
     const permissions = await PermissionsAndroid.requestMultiple([
       PermissionsAndroid.PERMISSIONS.READ_PHONE_STATE,
       PermissionsAndroid.PERMISSIONS.CALL_PHONE,
@@ -57,7 +55,10 @@ async function chooseDialer() {
         "Telefone",
         "Autorize o acesso às informações telefônicas e às chamadas.",
       );
+      return;
     }
+
+    await phoneHistory?.requestDefaultDialer?.();
   } catch {
     Alert.alert(
       "Telefone",
@@ -243,7 +244,7 @@ export default function SettingsScreen() {
 
           <Text style={styles.body}>
             Telefone · versão{" "}
-            {Constants.expoConfig?.version ?? "1.0.5"}
+            {Constants.expoConfig?.version ?? "2.0.0"}
           </Text>
 
           <Text style={styles.body}>

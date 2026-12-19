@@ -564,10 +564,10 @@ const styles = StyleSheet.create({
     padding: 12,
   },
   secondary: {
-    minHeight: 44,
+    minHeight: 37,
     justifyContent: "center",
     alignItems: "center",
-    padding: 8,
+    padding: 4,
   },
   actionText: {
     color: colors.text,

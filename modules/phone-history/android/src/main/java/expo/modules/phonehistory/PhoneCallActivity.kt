@@ -276,10 +276,22 @@ class PhoneCallActivity : Activity() {
   val telecom = getSystemService(TelecomManager::class.java)
 
   val accounts = current.details.extras
-    ?.getParcelableArrayList<PhoneAccountHandle>(
-      Call.AVAILABLE_PHONE_ACCOUNTS
-    )
-    .orEmpty()
+  ?.getParcelableArrayList<PhoneAccountHandle>(
+    Call.AVAILABLE_PHONE_ACCOUNTS
+  )
+  .orEmpty()
+  .ifEmpty {
+    try {
+      telecom.callCapablePhoneAccounts
+        .filter { handle ->
+          telecom.getPhoneAccount(handle)
+            ?.hasCapabilities(PhoneAccount.CAPABILITY_SIM_SUBSCRIPTION) == true
+        }
+    } catch (_: Exception) {
+      emptyList<PhoneAccountHandle>()
+    }
+  }
+  .distinct()
 
   val panel = LinearLayout(this).apply {
     orientation = LinearLayout.VERTICAL
@@ -289,20 +301,21 @@ class PhoneCallActivity : Activity() {
     background = GradientDrawable(
       GradientDrawable.Orientation.TOP_BOTTOM,
       intArrayOf(
-        0xff30465c.toInt(),
-        0xff101a26.toInt()
+        0xff18232e.toInt(),
+        0xff080d13.toInt()
       )
     )
   }
 
   val card = LinearLayout(this).apply {
     orientation = LinearLayout.VERTICAL
-    setPadding(dp(20), dp(24), dp(20), dp(20))
+    setPadding(dp(24), dp(24), dp(24), dp(24))
+    gravity = Gravity.CENTER_HORIZONTAL
 
     background = GradientDrawable().apply {
-      cornerRadius = dp(28).toFloat()
-      setColor(0xff344e69.toInt())
-      setStroke(dp(1), 0xff657d94.toInt())
+      cornerRadius = dp(24).toFloat()
+      setColor(Color.argb(217, 12, 24, 38))
+      setStroke(dp(1), Color.argb(102, 186, 230, 253))
     }
   }
 
@@ -314,15 +327,51 @@ class PhoneCallActivity : Activity() {
     text = value
     textSize = size
     typeface = font
-    setTextColor(0xffe5edf6.toInt())
+    setTextColor(Color.WHITE)
+    gravity = Gravity.CENTER
+    setShadowLayer(dp(3).toFloat(), 0f, dp(1).toFloat(), Color.argb(166, 0, 0, 0))
   }
 
+  val iconBox = FrameLayout(this).apply {
+    background = GradientDrawable().apply {
+      cornerRadius = dp(29).toFloat()
+      setColor(Color.argb(38, 186, 230, 253))
+      setStroke(dp(1), Color.argb(77, 186, 230, 253))
+    }
+  }
+  val simIcon = object : View(this) {
+    override fun onDraw(canvas: android.graphics.Canvas) {
+      super.onDraw(canvas)
+      val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        color = 0xffbae6fd.toInt()
+        style = android.graphics.Paint.Style.STROKE
+        strokeWidth = 1.7f
+        strokeJoin = android.graphics.Paint.Join.ROUND
+      }
+      canvas.save()
+      canvas.scale(width / 32f, height / 32f)
+      val path = android.graphics.Path().apply {
+        moveTo(8f, 3f); lineTo(19f, 3f); lineTo(25f, 9f)
+        lineTo(25f, 29f); lineTo(8f, 29f); close()
+      }
+      canvas.drawPath(path, paint)
+      canvas.drawRoundRect(11f, 14f, 22f, 25f, 2f, 2f, paint)
+      canvas.drawLine(16.5f, 14f, 16.5f, 25f, paint)
+      canvas.drawLine(11f, 19.5f, 22f, 19.5f, paint)
+      canvas.restore()
+    }
+  }
+  iconBox.addView(simIcon, FrameLayout.LayoutParams(dp(32), dp(32), Gravity.CENTER))
+  card.addView(iconBox, LinearLayout.LayoutParams(dp(58), dp(58)).apply {
+    bottomMargin = dp(14)
+  })
   card.addView(
-    label("Escolher chip", 22f, poppinsSemiBold)
+    label("Escolher chip", 21f, poppinsSemiBold),
+    LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(14) }
   )
 
   card.addView(
-    label("Selecione o chip para realizar a chamada.", 13f)
+    label("Selecione o chip para realizar a chamada.", 14f)
   )
 
   card.addView(
@@ -357,8 +406,9 @@ class PhoneCallActivity : Activity() {
       setPadding(dp(18), dp(14), dp(18), dp(14))
 
       background = GradientDrawable().apply {
-        cornerRadius = dp(18).toFloat()
-        setColor(0xff425c76.toInt())
+        cornerRadius = dp(14).toFloat()
+        setColor(Color.argb(166, 84, 126, 157))
+        setStroke(dp(1), Color.argb(102, 186, 230, 253))
       }
 
       isClickable = true
@@ -395,13 +445,17 @@ class PhoneCallActivity : Activity() {
 
   val cancel = Button(this).apply {
     text = "Cancelar"
+    textSize = 13f
+    backgroundTintList = null
+    stateListAnimator = null
     isAllCaps = false
     typeface = poppinsMedium
     setTextColor(Color.WHITE)
 
     background = GradientDrawable().apply {
-      cornerRadius = dp(18).toFloat()
-      setColor(0xffb83247.toInt())
+      cornerRadius = dp(14).toFloat()
+      setColor(Color.argb(26, 186, 230, 253))
+      setStroke(dp(1), Color.argb(102, 186, 230, 253))
     }
 
     setOnClickListener {
@@ -412,18 +466,18 @@ class PhoneCallActivity : Activity() {
 
   card.addView(
     cancel,
-    LinearLayout.LayoutParams(-1, dp(50)).apply {
+    LinearLayout.LayoutParams(-1, dp(46)).apply {
       topMargin = dp(12)
     }
   )
 
   panel.addView(
     card,
-    LinearLayout.LayoutParams(-1, -2)
+    LinearLayout.LayoutParams((resources.displayMetrics.widthPixels - dp(48)).coerceIn(dp(1), dp(380)), -2)
   )
 
-  window.statusBarColor = 0xff30465c.toInt()
-  window.navigationBarColor = 0xff101a26.toInt()
+  window.statusBarColor = 0xff18232e.toInt()
+  window.navigationBarColor = 0xff080d13.toInt()
 
   setContentView(
     ScrollView(this).apply {
