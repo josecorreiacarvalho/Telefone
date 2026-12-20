@@ -178,8 +178,10 @@ class PhoneCallActivity : Activity() {
     if (!keypadOpen || ringing) {
       val portrait = FrameLayout(this).apply {
         background = GradientDrawable().apply {
-          cornerRadius = dp(20).toFloat(); setColor(0xff344e69.toInt()); setStroke(dp(2), 0xffbdc9d5.toInt())
-        }
+          cornerRadius = dp(28).toFloat()
+          setColor(0xff344e69.toInt())
+          setStroke(dp(1), 0xffbae6fd.toInt())
+                  }
         clipToOutline = true; setPadding(dp(2), dp(2), dp(2), dp(2))
         addView(label("☎", 52f, Typeface.DEFAULT), FrameLayout.LayoutParams(-1, -1))
         contact?.second?.let { photo ->
@@ -187,7 +189,7 @@ class PhoneCallActivity : Activity() {
           if (image.drawable != null) addView(image, FrameLayout.LayoutParams(-1, -1))
         }
       }
-      val cardWidth = (resources.configuration.screenHeightDp / 4).coerceIn(120, 204)
+     val cardWidth = (resources.configuration.screenHeightDp * 0.29f).toInt().coerceIn(138, 235)
       panel.addView(portrait, LinearLayout.LayoutParams(dp(cardWidth), dp(cardWidth * 4 / 3)).apply { bottomMargin = dp(16) })
     }
     contact?.first?.takeIf { it.isNotBlank() }?.let { panel.addView(label(it, if (keypadOpen) 20f else 27f, poppinsSemiBold)) }
@@ -197,8 +199,14 @@ class PhoneCallActivity : Activity() {
 
     space()
     if (ringing) {
-      panel.addView(button("Atender", 0xff19744e.toInt()) { current.answer(VideoProfile.STATE_AUDIO_ONLY) },
-        LinearLayout.LayoutParams(dp(164), dp(56)).apply { bottomMargin = dp(16) })
+     panel.addView(
+      button("Atender", activeColor) {
+        current.answer(VideoProfile.STATE_AUDIO_ONLY)
+      }.apply {
+        textSize = 17f
+      },
+      LinearLayout.LayoutParams(-1, dp(52))
+    )
     } else {
       val routes = LinearLayout(this).apply { gravity = Gravity.CENTER; orientation = LinearLayout.HORIZONTAL }
       fun audioButton(title: String, symbol: String, target: Int, action: () -> Unit): LinearLayout {
@@ -206,7 +214,12 @@ class PhoneCallActivity : Activity() {
           orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; background = audioBackground(false)
           isClickable = true; isFocusable = true; contentDescription = title; setOnClickListener { action() }
         }
-        box.addView(label(symbol, 23f, Typeface.DEFAULT).apply { includeFontPadding = false })
+        box.addView(
+          audioIcon(target),
+          LinearLayout.LayoutParams(dp(27), dp(27)).apply {
+            bottomMargin = dp(4)
+          }
+)
         box.addView(label(title, 12f))
         audioButtons[target] = box
         return box
@@ -494,6 +507,86 @@ class PhoneCallActivity : Activity() {
       intArrayOf(0xff30465c.toInt(), 0xff101a26.toInt())
     )
   }
+  private fun audioIcon(target: Int): View {
+  return object : View(this) {
+
+    private val paint = android.graphics.Paint(
+      android.graphics.Paint.ANTI_ALIAS_FLAG
+    ).apply {
+      color = Color.WHITE
+      style = android.graphics.Paint.Style.STROKE
+      strokeWidth = 1.8f
+      strokeCap = android.graphics.Paint.Cap.ROUND
+      strokeJoin = android.graphics.Paint.Join.ROUND
+    }
+
+    override fun onDraw(canvas: android.graphics.Canvas) {
+      super.onDraw(canvas)
+
+      canvas.save()
+      canvas.scale(width / 24f, height / 24f)
+
+      val path = android.graphics.Path()
+
+      when (target) {
+
+        CallAudioState.ROUTE_SPEAKER -> {
+          path.moveTo(3f, 9f)
+          path.lineTo(7f, 9f)
+          path.lineTo(12f, 5f)
+          path.lineTo(12f, 19f)
+          path.lineTo(7f, 15f)
+          path.lineTo(3f, 15f)
+          path.close()
+
+          canvas.drawPath(path, paint)
+
+          canvas.drawArc(
+            10f, 7f, 18f, 17f,
+            -55f, 110f, false, paint
+          )
+
+          canvas.drawArc(
+            7f, 3f, 23f, 21f,
+            -50f, 100f, false, paint
+          )
+        }
+
+        CallAudioState.ROUTE_BLUETOOTH -> {
+          path.moveTo(12f, 2f)
+          path.lineTo(18f, 7f)
+          path.lineTo(6f, 17f)
+
+          path.moveTo(12f, 2f)
+          path.lineTo(12f, 22f)
+          path.lineTo(18f, 17f)
+          path.lineTo(6f, 7f)
+
+          canvas.drawPath(path, paint)
+        }
+
+        else -> {
+          path.moveTo(6f, 3f)
+          path.lineTo(9f, 3f)
+          path.lineTo(11f, 8f)
+          path.lineTo(8f, 10f)
+          path.cubicTo(9f, 13f, 11f, 15f, 14f, 16f)
+          path.lineTo(16f, 13f)
+          path.lineTo(21f, 15f)
+          path.lineTo(21f, 18f)
+          path.quadTo(21f, 22f, 17f, 21f)
+          path.cubicTo(9f, 20f, 4f, 15f, 3f, 7f)
+          path.quadTo(2f, 3f, 6f, 3f)
+          path.close()
+
+          canvas.drawPath(path, paint)
+        }
+      }
+
+      canvas.restore()
+    }
+  }
+}
 
   private fun audioBackground(active: Boolean) = GradientDrawable().apply {
     cornerRadius = dp(18).toFloat(); setColor(if (active) activeColor else inactiveColor)
