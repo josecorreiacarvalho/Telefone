@@ -182,7 +182,14 @@ class PhoneCallActivity : Activity() {
           setColor(0xff344e69.toInt())
           setStroke(dp(1), 0xffbae6fd.toInt())
                   }
-        clipToOutline = true; setPadding(dp(2), dp(2), dp(2), dp(2))
+        clipToOutline = true
+        setPadding(0, 0, 0, 0)
+
+        foreground = GradientDrawable().apply {
+          cornerRadius = dp(28).toFloat()
+          setColor(Color.TRANSPARENT)
+          setStroke(dp(2), 0xffbae6fd.toInt())
+        }
         addView(label("☎", 52f, Typeface.DEFAULT), FrameLayout.LayoutParams(-1, -1))
         contact?.second?.let { photo ->
           val image = ImageView(this@PhoneCallActivity).apply { scaleType = ImageView.ScaleType.CENTER_CROP; try { setImageURI(photo) } catch (_: RuntimeException) { } }

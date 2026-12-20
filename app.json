@@ -2,7 +2,7 @@
   "expo": {
     "name": "Telefone",
     "slug": "Telefone",
-    "version": "2.0.1",
+    "version": "2.0.2",
     "orientation": "portrait",
     "icon": "./assets/images/telefone-icon.png",
     "scheme": "telefone",
@@ -24,7 +24,7 @@
       ],
       "predictiveBackGestureEnabled": false,
       "package": "com.jcorreiacarvalho.Telefone",
-      "versionCode": 3
+      "versionCode": 4
     },
     "web": {
       "output": "server",
