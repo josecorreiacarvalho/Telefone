@@ -119,10 +119,7 @@ export default function SettingsScreen() {
 
   return (
     <SafeAreaView style={styles.screen} edges={["top", "left", "right"]}>
-      <ScrollView
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.content}
-      >
+      <View style={styles.content}>
         <View>
           <Text style={styles.eyebrow}>TELEFONE</Text>
 
@@ -247,7 +244,7 @@ export default function SettingsScreen() {
             resizeMode="cover"
           />
         </View>
-      </ScrollView>
+      </View>
     </SafeAreaView>
   );
 }
