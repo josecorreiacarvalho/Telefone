@@ -6,7 +6,6 @@ import {
   PermissionsAndroid,
   Platform,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   View,
@@ -68,7 +67,8 @@ async function chooseDialer() {
 }
 
 export default function SettingsScreen() {
-  const [overlayAllowed, setOverlayAllowed] = useState<boolean | null>(null);
+  const [overlayAllowed, setOverlayAllowed] =
+    useState<boolean | null>(null);
 
   async function checkOverlayPermission() {
     try {
@@ -87,11 +87,14 @@ export default function SettingsScreen() {
   useEffect(() => {
     void checkOverlayPermission();
 
-    const subscription = AppState.addEventListener("change", (state) => {
-      if (state === "active") {
-        void checkOverlayPermission();
-      }
-    });
+    const subscription = AppState.addEventListener(
+      "change",
+      (state) => {
+        if (state === "active") {
+          void checkOverlayPermission();
+        }
+      },
+    );
 
     return () => subscription.remove();
   }, []);
@@ -118,14 +121,17 @@ export default function SettingsScreen() {
   }
 
   return (
-    <SafeAreaView style={styles.screen} edges={["top", "left", "right"]}>
+    <SafeAreaView
+      style={styles.screen}
+      edges={["top", "left", "right"]}
+    >
       <View style={styles.content}>
         <View>
           <Text style={styles.eyebrow}>TELEFONE</Text>
 
           <Text style={styles.title}>Ajustes</Text>
 
-          <Text style={[styles.subtitle, { marginBottom: 25 }]}>
+          <Text style={[styles.subtitle, { marginBottom: 12 }]}>
             Seu telefone, do seu jeito.
           </Text>
         </View>
@@ -138,7 +144,9 @@ export default function SettingsScreen() {
             onPress={() => void chooseDialer()}
             style={styles.card}
           >
-            <Text style={styles.cardTitle}>Definir como discador padrão</Text>
+            <Text style={styles.cardTitle}>
+              Definir como discador padrão
+            </Text>
           </Pressable>
         )}
 
@@ -147,14 +155,20 @@ export default function SettingsScreen() {
         {Platform.OS === "android" && (
           <View style={styles.card}>
             <View style={styles.row}>
-              <Ionicons name="layers-outline" size={26} color={colors.accent} />
+              <Ionicons
+                name="layers-outline"
+                size={26}
+                color={colors.accent}
+              />
 
-              <Text style={styles.cardTitle}>Card de chamada recebida</Text>
+              <Text style={styles.cardTitle}>
+                Card de chamada recebida
+              </Text>
             </View>
 
             <Text style={styles.body}>
-              Exiba nosso card personalizado de chamadas sobre outros
-              aplicativos.
+              Exiba nosso card personalizado de chamadas
+              sobre outros aplicativos.
             </Text>
 
             <View style={styles.permissionStatus}>
@@ -165,7 +179,11 @@ export default function SettingsScreen() {
                     : "information-circle-outline"
                 }
                 size={19}
-                color={overlayAllowed ? "#27965C" : colors.muted}
+                color={
+                  overlayAllowed
+                    ? "#27965C"
+                    : colors.muted
+                }
               />
 
               <Text
@@ -207,15 +225,22 @@ export default function SettingsScreen() {
 
         {/* SOBRE O APLICATIVO */}
 
-        <View style={[styles.card, { paddingVertical: 22 }]}>
+        <View style={[styles.card, styles.about]}>
           <View style={styles.row}>
-            <Ionicons name="call-outline" size={26} color={colors.accent} />
+            <Ionicons
+              name="call-outline"
+              size={26}
+              color={colors.accent}
+            />
 
-            <Text style={styles.cardTitle}>Sobre o aplicativo</Text>
+            <Text style={styles.cardTitle}>
+              Sobre o aplicativo
+            </Text>
           </View>
 
           <Text style={styles.body}>
-            Telefone · versão {Constants.expoConfig?.version ?? "2.0.3"}
+            Telefone · versão{" "}
+            {Constants.expoConfig?.version ?? "2.0.4"}
           </Text>
 
           <Text style={styles.body}>
@@ -227,9 +252,13 @@ export default function SettingsScreen() {
 
         <View style={styles.profile}>
           <View style={styles.profileText}>
-            <Text style={styles.role}>Desenvolvido por</Text>
+            <Text style={styles.role}>
+              Desenvolvido por
+            </Text>
 
-            <Text style={styles.name}>José Correia Carvalho</Text>
+            <Text style={styles.name}>
+              José Correia Carvalho
+            </Text>
 
             <Image
               source={require("../../assets/images/rubrica-dark.png")}
@@ -256,9 +285,10 @@ const styles = StyleSheet.create({
   },
 
   content: {
+    flex: 1,
     paddingHorizontal: 12,
     paddingTop: 16,
-    paddingBottom: 20,
+    paddingBottom: 12,
     gap: 10,
     width: "100%",
     maxWidth: 600,
@@ -353,9 +383,18 @@ const styles = StyleSheet.create({
     fontSize: 13,
   },
 
+  about: {
+    flexGrow: 1,
+    flexShrink: 1,
+    justifyContent: "center",
+    paddingVertical: 14,
+  },
+
   profile: {
+    flexGrow: 1,
+    flexShrink: 1,
     padding: 12,
-    paddingVertical: 26,
+    paddingVertical: 12,
     borderRadius: 22,
     backgroundColor: colors.card,
     borderWidth: 1,

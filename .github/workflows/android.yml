@@ -1,4 +1,4 @@
-name: Gerar APK Telefone
+name: Gerar APK Telefone Release
 
 on:
   workflow_dispatch:
@@ -6,7 +6,6 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
 
     steps:
       - name: Baixar projeto
@@ -15,38 +14,46 @@ jobs:
       - name: Configurar Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '22'
+          node-version: 22
           cache: npm
 
-      - name: Instalar dependencias
+      - name: Instalar dependências
         run: npm ci
 
       - name: Configurar Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: 17
 
-      - name: Instalar Android NDK
+      - name: Configurar Android NDK
         run: |
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses || true
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;27.1.12297006"
+          yes | sdkmanager --licenses > /dev/null
+          sdkmanager "ndk;27.1.12297006"
+
+      - name: Verificar TypeScript
+        run: npx tsc --noEmit
 
       - name: Gerar projeto Android
-        run: npx expo prebuild --platform android --clean --non-interactive
         env:
-          EXPO_NO_TELEMETRY: '1'
+          EXPO_NO_TELEMETRY: 1
+        run: npx expo prebuild --platform android --clean --non-interactive
 
-      - name: Compilar APK release
+      - name: Gerar APK definitivo
         working-directory: android
         run: |
           chmod +x gradlew
           ./gradlew clean
-          ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a --no-daemon --no-build-cache --rerun-tasks --max-workers=2
+          ./gradlew assembleRelease \
+            -PreactNativeArchitectures=arm64-v8a \
+            --no-daemon \
+            --no-build-cache \
+            --rerun-tasks \
+            --max-workers=2
 
-      - name: Disponibilizar APK release
+      - name: Disponibilizar APK
         uses: actions/upload-artifact@v4
         with:
-          name: Telefone-2.0.3-release
+          name: Telefone-2.0.4-release
           path: android/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error

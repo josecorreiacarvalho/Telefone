@@ -675,7 +675,7 @@ const styles = StyleSheet.create({
   },
   list: {
     paddingHorizontal: 12,
-    paddingBottom: 90,
+    paddingBottom: 8,
     gap: 6,
     width: "100%",
     maxWidth: 600,
@@ -685,7 +685,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
-    padding: 9,
+    padding: 6,
     borderRadius: 20,
     borderWidth: 1,
     borderColor: colors.border,
@@ -714,8 +714,8 @@ const styles = StyleSheet.create({
     color: colors.muted,
     fontFamily: fonts.regular,
     fontSize: 11,
-    marginTop: 5,
-    lineHeight: 17,
+    marginTop: 2,
+    lineHeight: 15,
   },
   dateMeta: {
     color: colors.muted,
@@ -740,7 +740,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     alignSelf: "stretch",
     justifyContent: "space-between",
-    gap: 14,
+    gap: 6,
   },
   empty: {
     padding: 24,
@@ -779,6 +779,6 @@ secondary: {
     color: colors.accent,
     fontFamily: fonts.medium,
     fontSize: 11,
-    lineHeight: 17,
+    lineHeight: 15,
   },
 });
