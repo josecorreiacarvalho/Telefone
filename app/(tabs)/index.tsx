@@ -47,6 +47,8 @@ export default function RecentScreen() {
   const showAlert = (title: string, message: string, buttons?: AlertButton[]) =>
     setAlert({ title, message, buttons });
   const [rows, setRows] = useState<CallEntry[]>([]);
+  const [selectionMode, setSelectionMode] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [next, setNext] = useState<CallCursor | null>(null);
   const [allowed, setAllowed] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(!!phoneHistory);
@@ -155,6 +157,87 @@ export default function RecentScreen() {
       dialLock.current = false;
     }
   };
+  const toggleSelection = (id: string) => {
+    setSelectedIds((current) =>
+      current.includes(id)
+        ? current.filter((value) => value !== id)
+        : [...current, id],
+    );
+  };
+
+  const startSelection = (id: string) => {
+    if (requesting) return;
+    setSelectionMode(true);
+    setSelectedIds([id]);
+  };
+
+  const cancelSelection = () => {
+    setSelectionMode(false);
+    setSelectedIds([]);
+  };
+
+  const selectAll = () => {
+    setSelectedIds((current) =>
+      rows.every((item) => current.includes(item.id))
+        ? []
+        : rows.map((item) => item.id),
+    );
+  };
+
+  const confirmDeleteSelected = () => {
+    if (!selectedIds.length || requesting) return;
+
+    const ids = [...selectedIds];
+
+    showAlert(
+      "Excluir chamadas?",
+      `Deseja excluir ${ids.length} chamada(s) selecionada(s) do histórico?`,
+      [
+        { text: "Cancelar", style: "cancel" },
+        {
+          text: "Excluir",
+          style: "destructive",
+          onPress: () => void deleteSelected(ids),
+        },
+      ],
+    );
+  };
+
+  const deleteSelected = async (ids: string[]) => {
+    if (!phoneHistory || permissionLock.current) return;
+
+    permissionLock.current = true;
+    setRequesting(true);
+
+    try {
+      const result = await PermissionsAndroid.request(
+        PermissionsAndroid.PERMISSIONS.WRITE_CALL_LOG,
+      );
+
+      if (result !== PermissionsAndroid.RESULTS.GRANTED) {
+        showAlert(
+          "Histórico",
+          "O Android não autorizou a exclusão de chamadas.",
+        );
+        return;
+      }
+
+      for (const id of ids) {
+        await phoneHistory.deleteCalls(id);
+      }
+
+      cancelSelection();
+    } catch {
+      showAlert(
+        "Histórico",
+        "Não foi possível concluir a exclusão das chamadas.",
+      );
+    } finally {
+      await load();
+      permissionLock.current = false;
+      setRequesting(false);
+    }
+  };
 
   const confirmDelete = (id: string | null) => {
     showAlert(
@@ -231,15 +314,49 @@ export default function RecentScreen() {
             )}
           </Pressable>
         </View>
-        {allowed && rows.length > 0 && (
-          <Pressable
-            accessibilityRole="button"
-            disabled={requesting}
-            onPress={() => confirmDelete(null)}
-            style={[styles.secondary, requesting && styles.disabled]}
-          >
-            <Text style={styles.actionText}>Limpar histórico</Text>
-          </Pressable>
+        {allowed && rows.length > 0 && selectionMode && (
+            <View style={styles.row}>
+              <Pressable
+                disabled={requesting}
+                onPress={cancelSelection}
+                style={styles.iconButton}
+              >
+                <Ionicons
+                  name="close-outline"
+                  size={24}
+                  color={colors.accent}
+                />
+              </Pressable>
+
+              <Text style={[styles.actionText, styles.flex]}>
+                {selectedIds.length} selecionados
+              </Text>
+
+              <Pressable
+                accessibilityLabel="Selecionar todos os registros carregados"
+                disabled={requesting}
+                onPress={selectAll}
+                style={styles.iconButton}
+              >
+                <Ionicons
+                  name="checkbox-outline"
+                  size={23}
+                  color={colors.accent}
+                />
+              </Pressable>
+
+              <Pressable
+                accessibilityLabel="Excluir chamadas selecionadas"
+                disabled={!selectedIds.length || requesting}
+                onPress={confirmDeleteSelected}
+                style={[
+                  styles.iconButton,
+                  (!selectedIds.length || requesting) && styles.disabled,
+                ]}
+              >
+                <Ionicons name="trash-outline" size={23} color="#FF4545" />
+              </Pressable>
+            </View>
         )}
         <Text style={styles.subtitle}>
           Suas chamadas feitas, recebidas e perdidas.
@@ -302,6 +419,7 @@ export default function RecentScreen() {
       ) : (
         <FlatList
           data={rows}
+          extraData={{ selectionMode, selectedIds, requesting }}
           keyExtractor={(item) => item.id}
           contentContainerStyle={styles.list}
           showsVerticalScrollIndicator={false}
@@ -373,7 +491,23 @@ export default function RecentScreen() {
                 ? dateFormat.format(item.date)
                 : "Data indisponível";
             return (
-              <View style={styles.callCard}>
+              <Pressable
+                disabled={requesting}
+                delayLongPress={450}
+                onLongPress={() => {
+                  if (!selectionMode) startSelection(item.id);
+                }}
+                onPress={() => {
+                  if (selectionMode) toggleSelection(item.id);
+                }}
+                style={[
+                  styles.callCard,
+                  selectionMode &&
+                    selectedIds.includes(item.id) && {
+                      borderColor: colors.accent,
+                    },
+                ]}
+              >
                 <View style={styles.callIcon}>
                   <MaterialCommunityIcons
                     name={callIcon}
@@ -419,32 +553,52 @@ export default function RecentScreen() {
                     </Text>
                   </View>
                 </View>
-                <View style={styles.callActions}>
-                  {number && (
+                {selectionMode ? (
+                  <Ionicons
+                    name={
+                      selectedIds.includes(item.id)
+                        ? "checkbox"
+                        : "square-outline"
+                    }
+                    size={26}
+                    color={
+                      selectedIds.includes(item.id)
+                        ? colors.accent
+                        : colors.muted
+                    }
+                  />
+                ) : (
+                  <View style={styles.callActions}>
+                    {number && (
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={`Ligar para ${title}`}
+                        onPress={() => void dial(number)}
+                        style={styles.iconButton}
+                      >
+                        <Ionicons
+                          name="call-outline"
+                          size={21}
+                          color={colors.accent}
+                        />
+                      </Pressable>
+                    )}
                     <Pressable
                       accessibilityRole="button"
-                      accessibilityLabel={`Ligar para ${title}`}
-                      onPress={() => void dial(number)}
-                      style={styles.iconButton}
+                      accessibilityLabel={`Excluir chamada de ${title}`}
+                      disabled={requesting}
+                      onPress={() => confirmDelete(item.id)}
+                      style={[styles.iconButton, requesting && styles.disabled]}
                     >
                       <Ionicons
-                        name="call-outline"
+                        name="trash-outline"
                         size={21}
-                        color={colors.accent}
+                        color="#FF4545"
                       />
                     </Pressable>
-                  )}
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={`Excluir chamada de ${title}`}
-                    disabled={requesting}
-                    onPress={() => confirmDelete(item.id)}
-                    style={[styles.iconButton, requesting && styles.disabled]}
-                  >
-                    <Ionicons name="trash-outline" size={21} color="#FF4545" />
-                  </Pressable>
-                </View>
-              </View>
+                  </View>
+                )}
+              </Pressable>
             );
           }}
         />
@@ -493,8 +647,8 @@ const styles = StyleSheet.create({
     color: colors.muted,
     fontFamily: fonts.regular,
     fontSize: 13,
-    lineHeight: 21,
-    marginTop: 6,
+    lineHeight: 15,
+    marginTop: 3,
   },
   iconButton: {
     width: 44,
@@ -521,7 +675,7 @@ const styles = StyleSheet.create({
   },
   list: {
     paddingHorizontal: 12,
-    paddingBottom: 20,
+    paddingBottom: 90,
     gap: 6,
     width: "100%",
     maxWidth: 600,
@@ -601,12 +755,14 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     padding: 12,
   },
-  secondary: {
-    minHeight: 37,
-    justifyContent: "center",
-    alignItems: "center",
-    padding: 4,
-  },
+secondary: {
+  minHeight: 20,
+  justifyContent: "center",
+  alignItems: "center",
+  padding: 0,
+  marginTop: -8,
+  marginBottom: -4,
+},
   actionText: {
     color: colors.text,
     fontFamily: fonts.medium,

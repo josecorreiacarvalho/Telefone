@@ -6,6 +6,7 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   View,
   useWindowDimensions,
   Linking,
@@ -128,20 +129,36 @@ export function KeypadScreen() {
         <View style={styles.body}>
           <View style={styles.display}>
             <View style={styles.numberArea}>
-              {number ? (
-                <Text
-                  accessibilityLabel={`Número digitado: ${number}`}
-                  style={styles.number}
-                  numberOfLines={2}
-                  adjustsFontSizeToFit
-                  minimumFontScale={0.5}
-                  selectable
-                >
-                  {number}
-                </Text>
-              ) : (
-                <Text style={styles.placeholder}>Digite um número</Text>
-              )}
+              <TextInput
+                accessibilityLabel="Número de telefone"
+                value={number}
+                onChangeText={(text) =>
+                  setNumber(text.replace(/[^\d+*#]/g, ""))
+                }
+                placeholder="Digite um número"
+                placeholderTextColor={colors.muted}
+                style={[
+                  styles.number,
+                  {
+                    fontSize: number
+                      ? number.length > 16
+                        ? 20
+                        : number.length > 12
+                          ? 25
+                          : 31
+                      : 16,
+                    padding: 0,
+                    minHeight: 48,
+                  },
+                ]}
+                editable={!opening}
+                showSoftInputOnFocus={false}
+                contextMenuHidden={false}
+                autoCorrect={false}
+                autoCapitalize="none"
+                selectionColor={colors.accent}
+                underlineColorAndroid="transparent"
+              />
             </View>
             <Pressable
               accessibilityRole="button"
@@ -337,49 +354,49 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     gap: 10,
   },
-key: {
-  flex: 1,
-  minWidth: 0,
-  borderRadius: 19,
-  borderWidth: 1,
-  borderColor: "#8CA8C0",
-  borderTopColor: "#B4C9DB",
-  borderBottomColor: "#152536",
-  borderBottomWidth: 5,
-  backgroundColor: "#23384D",
-  alignItems: "center",
-  justifyContent: "center",
-  paddingVertical: 4,
-  overflow: "hidden",
-  elevation: 8,
-},
+  key: {
+    flex: 1,
+    minWidth: 0,
+    borderRadius: 19,
+    borderWidth: 1,
+    borderColor: "#8CA8C0",
+    borderTopColor: "#B4C9DB",
+    borderBottomColor: "#152536",
+    borderBottomWidth: 5,
+    backgroundColor: "#23384D",
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: 4,
+    overflow: "hidden",
+    elevation: 8,
+  },
 
-keyGradient: {
-  position: "absolute",
-  top: 0,
-  bottom: 0,
-  left: 0,
-  right: 0,
-  borderRadius: 17,
-},
+  keyGradient: {
+    position: "absolute",
+    top: 0,
+    bottom: 0,
+    left: 0,
+    right: 0,
+    borderRadius: 17,
+  },
 
-keyNumber: {
-  color: "#FFFFFF",
-  fontFamily: fonts.regular,
-  fontSize: 30,
-  lineHeight: 37,
-  textShadowColor: "rgba(0, 0, 0, 0.45)",
-  textShadowOffset: { width: 0, height: 2 },
-  textShadowRadius: 2,
-},
+  keyNumber: {
+    color: "#FFFFFF",
+    fontFamily: fonts.regular,
+    fontSize: 30,
+    lineHeight: 37,
+    textShadowColor: "rgba(0, 0, 0, 0.45)",
+    textShadowOffset: { width: 0, height: 2 },
+    textShadowRadius: 2,
+  },
 
-letters: {
-  color: "#B8D5ED",
-  fontFamily: fonts.medium,
-  fontSize: 9,
-  letterSpacing: 1.8,
-  lineHeight: 13,
-},
+  letters: {
+    color: "#B8D5ED",
+    fontFamily: fonts.medium,
+    fontSize: 9,
+    letterSpacing: 1.8,
+    lineHeight: 13,
+  },
   hint: {
     color: colors.muted,
     fontFamily: fonts.regular,

@@ -2,7 +2,7 @@
   "expo": {
     "name": "Telefone",
     "slug": "Telefone",
-    "version": "2.0.2",
+    "version": "2.0.3",
     "orientation": "portrait",
     "icon": "./assets/images/telefone-icon.png",
     "scheme": "telefone",
@@ -24,7 +24,7 @@
       ],
       "predictiveBackGestureEnabled": false,
       "package": "com.jcorreiacarvalho.Telefone",
-      "versionCode": 4
+      "versionCode": 5
     },
     "web": {
       "output": "server",
@@ -35,9 +35,9 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#FFFFFF",
+          "backgroundColor": "#061B46",
           "image": "./assets/images/splash-icon.png",
-          "imageWidth": 120
+          "imageWidth": 1
         }
       ],
       "expo-font",

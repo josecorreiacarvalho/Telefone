@@ -514,11 +514,9 @@ export function PhoneFavoritesScreen({
                   {item.phones[0]?.number || "Sem telefone"}
                 </Text>
               </View>
-              <Ionicons
-                name={item.favorite ? "star" : "chevron-forward"}
-                size={19}
-                color={item.favorite ? colors.accent : colors.muted}
-              />
+              {item.favorite && (
+                <Ionicons name="star" size={19} color={colors.accent} />
+              )}
             </Pressable>
           )}
         />
@@ -708,7 +706,7 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: "transparent",
   },
-header: {
+  header: {
     paddingHorizontal: 12,
     paddingTop: 22,
     paddingBottom: 12,

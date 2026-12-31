@@ -68,8 +68,7 @@ async function chooseDialer() {
 }
 
 export default function SettingsScreen() {
-  const [overlayAllowed, setOverlayAllowed] =
-    useState<boolean | null>(null);
+  const [overlayAllowed, setOverlayAllowed] = useState<boolean | null>(null);
 
   async function checkOverlayPermission() {
     try {
@@ -88,14 +87,11 @@ export default function SettingsScreen() {
   useEffect(() => {
     void checkOverlayPermission();
 
-    const subscription = AppState.addEventListener(
-      "change",
-      (state) => {
-        if (state === "active") {
-          void checkOverlayPermission();
-        }
-      },
-    );
+    const subscription = AppState.addEventListener("change", (state) => {
+      if (state === "active") {
+        void checkOverlayPermission();
+      }
+    });
 
     return () => subscription.remove();
   }, []);
@@ -122,10 +118,7 @@ export default function SettingsScreen() {
   }
 
   return (
-    <SafeAreaView
-      style={styles.screen}
-      edges={["top", "left", "right"]}
-    >
+    <SafeAreaView style={styles.screen} edges={["top", "left", "right"]}>
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.content}
@@ -148,9 +141,7 @@ export default function SettingsScreen() {
             onPress={() => void chooseDialer()}
             style={styles.card}
           >
-            <Text style={styles.cardTitle}>
-              Definir como discador padrão
-            </Text>
+            <Text style={styles.cardTitle}>Definir como discador padrão</Text>
           </Pressable>
         )}
 
@@ -159,20 +150,14 @@ export default function SettingsScreen() {
         {Platform.OS === "android" && (
           <View style={styles.card}>
             <View style={styles.row}>
-              <Ionicons
-                name="layers-outline"
-                size={26}
-                color={colors.accent}
-              />
+              <Ionicons name="layers-outline" size={26} color={colors.accent} />
 
-              <Text style={styles.cardTitle}>
-                Card de chamada recebida
-              </Text>
+              <Text style={styles.cardTitle}>Card de chamada recebida</Text>
             </View>
 
             <Text style={styles.body}>
-              Exiba nosso card personalizado de chamadas
-              sobre outros aplicativos.
+              Exiba nosso card personalizado de chamadas sobre outros
+              aplicativos.
             </Text>
 
             <View style={styles.permissionStatus}>
@@ -183,11 +168,7 @@ export default function SettingsScreen() {
                     : "information-circle-outline"
                 }
                 size={19}
-                color={
-                  overlayAllowed
-                    ? "#27965C"
-                    : colors.muted
-                }
+                color={overlayAllowed ? "#27965C" : colors.muted}
               />
 
               <Text
@@ -229,22 +210,15 @@ export default function SettingsScreen() {
 
         {/* SOBRE O APLICATIVO */}
 
-        <View style={styles.card}>
+        <View style={[styles.card, { paddingVertical: 22 }]}>
           <View style={styles.row}>
-            <Ionicons
-              name="call-outline"
-              size={26}
-              color={colors.accent}
-            />
+            <Ionicons name="call-outline" size={26} color={colors.accent} />
 
-            <Text style={styles.cardTitle}>
-              Sobre o aplicativo
-            </Text>
+            <Text style={styles.cardTitle}>Sobre o aplicativo</Text>
           </View>
 
           <Text style={styles.body}>
-            Telefone · versão{" "}
-            {Constants.expoConfig?.version ?? "2.0.0"}
+            Telefone · versão {Constants.expoConfig?.version ?? "2.0.3"}
           </Text>
 
           <Text style={styles.body}>
@@ -256,13 +230,9 @@ export default function SettingsScreen() {
 
         <View style={styles.profile}>
           <View style={styles.profileText}>
-            <Text style={styles.role}>
-              Desenvolvido por
-            </Text>
+            <Text style={styles.role}>Desenvolvido por</Text>
 
-            <Text style={styles.name}>
-              José C Carvalho
-            </Text>
+            <Text style={styles.name}>José Correia Carvalho</Text>
 
             <Image
               source={require("../../assets/images/rubrica-dark.png")}
@@ -388,6 +358,7 @@ const styles = StyleSheet.create({
 
   profile: {
     padding: 12,
+    paddingVertical: 26,
     borderRadius: 22,
     backgroundColor: colors.card,
     borderWidth: 1,
